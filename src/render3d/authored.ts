@@ -276,6 +276,8 @@ export class AuthoredHero {
   private hands: THREE.Object3D[];
   /** How far the longer legs push the feet below the floor (bone space), added back to the hips. */
   private lift = 0;
+  /** Twist applied last frame, undone before the mixer runs (see update()). */
+  private twistApplied = 0;
   private muzzle!: THREE.Object3D;
   /** The gun and its muzzle; held in front of the chest by both hands (see hold()). */
   private gunRoot!: THREE.Object3D;
@@ -432,8 +434,13 @@ export class AuthoredHero {
     } else if (this.mode !== 'hit' || this.hitT < 0.5) this.to(s.moving ? 'run' : 'idle');
     const aiming = !s.dead && !s.won;
     this.acts.aim.weight = aiming ? s.aim : 0;
-    // undo last frame's lift first: clips that don't key the hips would otherwise accumulate it
+    // undo last frame's lift and twist first: clips that don't key those bones (the idle clip
+    // doesn't key the spine) would otherwise accumulate them, and an idle courier's torso spun
+    // round and round
     this.hips.position.y -= this.lift;
+    this.spine.rotation.y -= this.twistApplied * 0.45;
+    this.chest.rotation.y -= this.twistApplied * 0.55;
+    this.twistApplied = 0;
     this.r.mixer.update(dt);
     // applied after the mixer so clips can't undo it
     this.reshape();
@@ -443,6 +450,7 @@ export class AuthoredHero {
       const tw = Math.max(-1.3, Math.min(1.3, s.twist));
       this.spine.rotation.y += tw * 0.45;
       this.chest.rotation.y += tw * 0.55;
+      this.twistApplied = tw;
     }
     this.hold(aiming, s.aim);
   }
