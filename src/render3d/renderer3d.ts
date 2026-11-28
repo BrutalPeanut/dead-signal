@@ -90,6 +90,8 @@ const SHOT_H = 62;
 
 /** How far (radians) the courier's upper body twists toward a target before its feet turn. */
 const IDLE_TWIST = 1.1;
+/** Max turn speed (radians/second) of an idle courier's feet: a deliberate pivot, not a snap. */
+const IDLE_TURN_SPEED = 3.5;
 
 export class Renderer3D {
   readonly fx = new Fx();
@@ -132,6 +134,9 @@ export class Renderer3D {
   private aimW = 0;
   private moveAng = 0;
   private idleGoal: number | null = null;
+  private lastGunAimT = 0;
+  private outsideSide = 0;
+  private outsideAt = 0;
   private lastPx = 0;
   private lastPy = 0;
   private lastHurt = 0;
@@ -1223,10 +1228,11 @@ export class Renderer3D {
   }
 
   /**
-   * Turn the courier. Running: face the way it runs. Standing still: hold the stance and let the
-   * upper body twist toward the gun's target; only when a shot lands outside the twist range do the
-   * feet turn, once, far enough to put the target comfortably inside it (snapping to every new
-   * target made an idle courier spin in place).
+   * Turn the courier. Running: face the way it runs. Standing still: keep the feet planted and let
+   * the upper body twist toward the gun's target. The feet only turn for a sustained threat from
+   * one side (two shots in a row outside the twist range, same side), and then as a smooth,
+   * speed-capped pivot. Turning toward every shot made an idle courier spin back and forth early in
+   * a run, when the few zombies around are spread out and each shot goes to a different side.
    */
   private updateHeroYaw(dt: number) {
     const g = this.game;
@@ -1236,15 +1242,30 @@ export class Renderer3D {
     const moving = g.moving && dx * dx + dy * dy > 1e-4;
     if (moving) this.moveAng = Math.atan2(dy, dx);
     const shooting = g.gunAimT > 0;
+    const newShot = g.gunAimT > this.lastGunAimT;
+    this.lastGunAimT = g.gunAimT;
     const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-    if (moving) this.idleGoal = null;
-    else if (shooting && this.idleGoal === null) {
+    if (moving) {
+      this.idleGoal = null;
+      this.outsideSide = 0;
+    } else if (newShot && this.idleGoal === null) {
       const off = wrap(-g.gunAim - this.heroYaw);
-      if (Math.abs(off) > IDLE_TWIST) this.idleGoal = this.heroYaw + Math.sign(off) * (Math.abs(off) - IDLE_TWIST * 0.5);
+      if (Math.abs(off) <= IDLE_TWIST) this.outsideSide = 0;
+      else {
+        const side = Math.sign(off);
+        if (side === this.outsideSide && this.time - this.outsideAt < 2.5) {
+          this.idleGoal = this.heroYaw + side * (Math.abs(off) - IDLE_TWIST * 0.5);
+          this.outsideSide = 0;
+        } else {
+          this.outsideSide = side;
+          this.outsideAt = this.time;
+        }
+      }
     }
     const want = moving ? -this.moveAng : this.idleGoal ?? this.heroYaw;
-    const d = wrap(want - this.heroYaw);
-    this.heroYaw += d * Math.min(1, dt * (moving ? 14 : 10));
+    let step = wrap(want - this.heroYaw) * Math.min(1, dt * (moving ? 14 : 8));
+    if (!moving) step = Math.max(-IDLE_TURN_SPEED * dt, Math.min(IDLE_TURN_SPEED * dt, step));
+    this.heroYaw += step;
     if (this.idleGoal !== null && Math.abs(wrap(this.idleGoal - this.heroYaw)) < 0.05) this.idleGoal = null;
     return { moving, shooting };
   }
