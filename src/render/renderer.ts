@@ -22,6 +22,11 @@ export class Renderer {
   camX = 0;
   camY = 0;
   time = 0;
+  /** Courier facing (1 right, -1 left) and arm aim, held steady while standing still. */
+  private heroFace = 1;
+  private heroArm = 0;
+  private heroLastX = 0;
+  private lastGunAimT = 0;
   private scratch = makeCanvas(256, 256);
   private sctx = this.scratch.getContext('2d')!;
   private vignette: HTMLCanvasElement | null = null;
@@ -667,7 +672,17 @@ export class Renderer {
     ctx.ellipse(g.px, g.py + 13, 15, 5.5, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    const pose = { t: this.time, moving: g.moving, aim: g.aim, gun: g.weapons.find((w) => isGun(w.id))?.id };
+    // Face the way you run. Standing still, hold the facing and only flip when a new shot goes
+    // behind you (flipping toward every target made an idle courier spin back and forth).
+    const dx = g.px - this.heroLastX;
+    this.heroLastX = g.px;
+    const newShot = g.gunAimT > this.lastGunAimT;
+    this.lastGunAimT = g.gunAimT;
+    if (g.moving && Math.abs(dx) > 0.05) this.heroFace = dx < 0 ? -1 : 1;
+    else if (!g.moving && newShot && Math.cos(g.gunAim) * this.heroFace < -0.3) this.heroFace = -this.heroFace;
+    const armWant = g.gunAimT > 0 ? g.gunAim : this.heroFace > 0 ? 0.35 : Math.PI - 0.35;
+    this.heroArm += Math.atan2(Math.sin(armWant - this.heroArm), Math.cos(armWant - this.heroArm)) * 0.35;
+    const pose = { t: this.time, moving: g.moving, aim: this.heroArm, facing: this.heroFace, gun: g.weapons.find((w) => isGun(w.id))?.id };
     if (hurt) {
       this.drawTinted(ctx, g.px, g.py, 100, 96, 1, 'rgba(255,50,70,0.5)', (c) => drawHero(c, pose));
     } else {

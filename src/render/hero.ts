@@ -6,6 +6,8 @@ export interface HeroPose {
   aim: number; // world angle the blaster points at
   /** Which gun is in hand (default: the Pulse Pistol). */
   gun?: string;
+  /** 1 = facing right, -1 = left. Defaults to whichever side the aim points. */
+  facing?: number;
 }
 
 /** On-screen height of the courier in world units, and where the feet sit relative to the sim position. */
@@ -98,7 +100,7 @@ export const currentHeroSkin = () => SKIN;
  * a separate pass rotated toward the auto-aim target so the gun always points where shots go.
  */
 export function drawHero(ctx: C, pose: HeroPose) {
-  const facing = Math.cos(pose.aim) < 0 ? -1 : 1;
+  const facing = pose.facing ?? (Math.cos(pose.aim) < 0 ? -1 : 1);
   const ph = pose.moving ? pose.t * 11 : 0;
   const s = Math.sin(ph);
   const bob = pose.moving ? -Math.abs(Math.cos(ph)) * 2.6 : Math.sin(pose.t * 2.4) * 0.9;
@@ -307,7 +309,10 @@ export function drawHero(ctx: C, pose: HeroPose) {
   ctx.translate(0, HERO_FOOT);
   ctx.scale(k * facing, k);
   ctx.translate(12, -57 - UPPER_LIFT + bob);
-  const local = facing > 0 ? pose.aim : Math.PI - pose.aim;
+  // keep the arm in front of the body (a target slightly behind gets a raised/lowered arm, not a
+  // gun pointing through the torso)
+  const raw = facing > 0 ? pose.aim : Math.PI - pose.aim;
+  const local = Math.max(-1.4, Math.min(1.4, Math.atan2(Math.sin(raw), Math.cos(raw))));
   ctx.rotate(local);
   paint(ctx, taper(0, 0, 4.8, 13, 1, 4), JACKET, -6, -6, 22, 12);
   ball(ctx, 13, 1, 3.8, 3.6, mat(SKIN.collar[0], SKIN.collar[1], SKIN.collar[2], null, 2));

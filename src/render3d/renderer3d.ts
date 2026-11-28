@@ -88,6 +88,9 @@ const FLASH_ELITE = new THREE.Color(1.7, 1.7, 1.7);
 /** Flight height of the hero's bullets, rockets and bolts: about where the gun is held (muzzle ≈ 60-84). */
 const SHOT_H = 62;
 
+/** How far (radians) the courier's upper body twists toward a target before its feet turn. */
+const IDLE_TWIST = 1.1;
+
 export class Renderer3D {
   readonly fx = new Fx();
   joystick: { ox: number; oy: number; x: number; y: number } | null = null;
@@ -128,6 +131,7 @@ export class Renderer3D {
   private twist = 0;
   private aimW = 0;
   private moveAng = 0;
+  private idleGoal: number | null = null;
   private lastPx = 0;
   private lastPy = 0;
   private lastHurt = 0;
@@ -1178,22 +1182,10 @@ export class Renderer3D {
       this.heroSkin = skin;
       this.scene.add(this.authHero.group);
     }
-    if (!this.authHero) return this.drawHeroFallback(skin);
+    if (!this.authHero) return this.drawHeroFallback(skin, dt);
     const h = this.authHero;
     h.setGun(g.weapons.find((w) => isGun(w.id))?.id ?? 'pistol');
-    // the courier faces where it runs; its upper body twists toward the auto-aim target
-    const dx = g.px - this.lastPx, dy = g.py - this.lastPy;
-    this.lastPx = g.px;
-    this.lastPy = g.py;
-    const moving = g.moving && dx * dx + dy * dy > 1e-4;
-    if (moving) this.moveAng = Math.atan2(dy, dx);
-    // only while the gun is actually firing: otherwise stand/run square, arm down
-    const shooting = g.gunAimT > 0;
-    const want = moving ? -this.moveAng : shooting ? -g.gunAim : this.heroYaw;
-    let d = (want - this.heroYaw) % (Math.PI * 2);
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    this.heroYaw += d * Math.min(1, dt * 14);
+    const { shooting } = this.updateHeroYaw(dt);
     let tw = 0;
     if (shooting) {
       tw = (-g.gunAim - this.heroYaw) % (Math.PI * 2);
@@ -1230,8 +1222,35 @@ export class Renderer3D {
     }
   }
 
+  /**
+   * Turn the courier. Running: face the way it runs. Standing still: hold the stance and let the
+   * upper body twist toward the gun's target; only when a shot lands outside the twist range do the
+   * feet turn, once, far enough to put the target comfortably inside it (snapping to every new
+   * target made an idle courier spin in place).
+   */
+  private updateHeroYaw(dt: number) {
+    const g = this.game;
+    const dx = g.px - this.lastPx, dy = g.py - this.lastPy;
+    this.lastPx = g.px;
+    this.lastPy = g.py;
+    const moving = g.moving && dx * dx + dy * dy > 1e-4;
+    if (moving) this.moveAng = Math.atan2(dy, dx);
+    const shooting = g.gunAimT > 0;
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (moving) this.idleGoal = null;
+    else if (shooting && this.idleGoal === null) {
+      const off = wrap(-g.gunAim - this.heroYaw);
+      if (Math.abs(off) > IDLE_TWIST) this.idleGoal = this.heroYaw + Math.sign(off) * (Math.abs(off) - IDLE_TWIST * 0.5);
+    }
+    const want = moving ? -this.moveAng : this.idleGoal ?? this.heroYaw;
+    const d = wrap(want - this.heroYaw);
+    this.heroYaw += d * Math.min(1, dt * (moving ? 14 : 10));
+    if (this.idleGoal !== null && Math.abs(wrap(this.idleGoal - this.heroYaw)) < 0.05) this.idleGoal = null;
+    return { moving, shooting };
+  }
+
   /** Procedural courier, shown only until the authored model has loaded. */
-  private drawHeroFallback(skin: HeroSkin) {
+  private drawHeroFallback(skin: HeroSkin, dt: number) {
     const g = this.game;
     if (skin !== this.heroSkin || !this.hero) {
       if (this.hero) this.scene.remove(this.hero.group);
@@ -1241,10 +1260,7 @@ export class Renderer3D {
       this.scene.add(this.hero.group);
     }
     const h = this.hero;
-    let d = (-g.aim - this.heroYaw) % (Math.PI * 2);
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    this.heroYaw += d * 0.35;
+    this.updateHeroYaw(dt);
     const ph = g.moving ? this.time * 11 : 0;
     h.group.position.set(g.px, 0, g.py);
     h.group.rotation.y = this.heroYaw;
