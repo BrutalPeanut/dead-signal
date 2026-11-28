@@ -53,6 +53,7 @@ export class HomeScene {
   private aim = 0;
   /** Held facing: only flips when a shot goes behind the courier. */
   private face = 1;
+  private behind = 0;
   private boss: keyof typeof BOSS_DRAW = 'warden';
   private dpr = Math.min(window.devicePixelRatio || 1, 2);
   private edgeL = -20;
@@ -187,7 +188,9 @@ export class HomeScene {
       this.aim += Math.atan2(Math.sin(ta - this.aim), Math.cos(ta - this.aim)) * Math.min(1, dt * 12);
       if (this.shootT <= 0) {
         this.shootT = 0.32;
-        if (Math.cos(ta) * this.face < -0.15) this.face = -this.face;
+        if (Math.cos(ta) * this.face < -0.3) {
+          if (++this.behind >= 2) (this.face = -this.face), (this.behind = 0);
+        } else this.behind = 0;
         this.bolts.push({ x: hx + Math.cos(this.aim) * 14, y: hy - 7 + Math.sin(this.aim) * 14, tx: target.x, ty: target.y - 6, t: 0 });
       }
     }

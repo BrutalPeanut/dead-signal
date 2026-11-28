@@ -10,6 +10,10 @@ import { SpriteCache, hexA, makeCanvas } from './sprites';
 /** Target visible width (world units) on a portrait phone. Smaller = more zoomed in. */
 const TARGET_VIEW = 360;
 
+/** Projectiles fired from the courier's gun, and how far above its sim position the gun is drawn. */
+const GUN_SHOTS = new Set(['bolt', 'rail', 'bullet', 'slug', 'flame', 'rocket']);
+const GUN_LIFT = 20;
+
 export class Renderer {
   readonly ctx: CanvasRenderingContext2D;
   readonly sprites = new SpriteCache();
@@ -27,6 +31,7 @@ export class Renderer {
   private heroArm = 0;
   private heroLastX = 0;
   private lastGunAimT = 0;
+  private behindShots = 0;
   private scratch = makeCanvas(256, 256);
   private sctx = this.scratch.getContext('2d')!;
   private vignette: HTMLCanvasElement | null = null;
@@ -678,8 +683,18 @@ export class Renderer {
     this.heroLastX = g.px;
     const newShot = g.gunAimT > this.lastGunAimT;
     this.lastGunAimT = g.gunAimT;
-    if (g.moving && Math.abs(dx) > 0.05) this.heroFace = dx < 0 ? -1 : 1;
-    else if (!g.moving && newShot && Math.cos(g.gunAim) * this.heroFace < -0.3) this.heroFace = -this.heroFace;
+    if (g.moving && Math.abs(dx) > 0.05) {
+      this.heroFace = dx < 0 ? -1 : 1;
+      this.behindShots = 0;
+    } else if (!g.moving && newShot) {
+      // flip only for a sustained threat behind (two shots in a row), not every stray target
+      if (Math.cos(g.gunAim) * this.heroFace < -0.3) {
+        if (++this.behindShots >= 2) {
+          this.heroFace = -this.heroFace;
+          this.behindShots = 0;
+        }
+      } else this.behindShots = 0;
+    }
     const armWant = g.gunAimT > 0 ? g.gunAim : this.heroFace > 0 ? 0.35 : Math.PI - 0.35;
     this.heroArm += Math.atan2(Math.sin(armWant - this.heroArm), Math.cos(armWant - this.heroArm)) * 0.35;
     const pose = { t: this.time, moving: g.moving, aim: this.heroArm, facing: this.heroFace, gun: g.weapons.find((w) => isGun(w.id))?.id };
@@ -786,6 +801,13 @@ export class Renderer {
     const g = this.game;
     ctx.globalCompositeOperation = 'lighter';
     for (const p of g.projectiles) {
+      // gun shots travel at the gun's height (the sim position is the courier's hips, so drawing
+      // them there made shots come out of his crotch); hits are unchanged
+      const lift = GUN_SHOTS.has(p.kind);
+      if (lift) {
+        ctx.save();
+        ctx.translate(0, -GUN_LIFT);
+      }
       switch (p.kind) {
         case 'bolt': {
           const sp = Math.hypot(p.vx, p.vy) || 1;
@@ -941,6 +963,7 @@ export class Renderer {
           break;
         }
       }
+      if (lift) ctx.restore();
     }
     ctx.globalCompositeOperation = 'source-over';
   }
