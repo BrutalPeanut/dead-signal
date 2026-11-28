@@ -59,8 +59,20 @@ function visibleEnemies(g: Game, margin = 20): Enemy[] {
   return out;
 }
 
-function nearest(g: Game, list: Enemy[], n: number): Enemy[] {
-  if (list.length <= n) return list.slice().sort((a, b) => dist2(a.x, a.y, g.px, g.py) - dist2(b.x, b.y, g.px, g.py));
+/**
+ * Gun "focus": while the gun is already firing, a target behind the current aim counts as up to
+ * (1+FOCUS)× farther (in squared distance), so near-ties go to whatever is in front instead of the gun
+ * whipping between sides every shot. A clearly closer threat behind still wins.
+ */
+const FOCUS = 1;
+function focusMul(g: Game, e: Enemy, focus: boolean) {
+  if (!focus || g.gunAimT <= 0) return 1;
+  const c = Math.cos(Math.atan2(e.y - g.py, e.x - g.px) - g.gunAim);
+  return 1 + FOCUS * (1 - c) * 0.5;
+}
+
+function nearest(g: Game, list: Enemy[], n: number, focus = false): Enemy[] {
+  if (list.length <= n && !focus) return list.slice().sort((a, b) => dist2(a.x, a.y, g.px, g.py) - dist2(b.x, b.y, g.px, g.py));
   // partial selection: fine for n ≤ 6
   const res: Enemy[] = [];
   const used = new Set<Enemy>();
@@ -70,7 +82,7 @@ function nearest(g: Game, list: Enemy[], n: number): Enemy[] {
     for (const e of list) {
       if (used.has(e)) continue;
       // bosses pull focus so single-target weapons don't waste time on adds
-      const d = dist2(e.x, e.y, g.px, g.py) * (e.kind === 'boss' ? 0.4 : 1);
+      const d = dist2(e.x, e.y, g.px, g.py) * (e.kind === 'boss' ? 0.4 : 1) * focusMul(g, e, focus);
       if (d < bd) {
         bd = d;
         best = e;
@@ -143,7 +155,7 @@ export function updateWeapons(g: Game, dt: number) {
           break;
         }
         w.timer = s.cd * g.cdMul;
-        const targets = nearest(g, vis, s.count);
+        const targets = nearest(g, vis, s.count, true);
         const sp = s.speed * g.projSpeedMul;
         for (let k = 0; k < s.count; k++) {
           const t = targets[k % targets.length];
@@ -182,7 +194,7 @@ export function updateWeapons(g: Game, dt: number) {
           break;
         }
         w.timer = s.cd * g.cdMul;
-        const t = nearest(g, vis, 1)[0];
+        const t = nearest(g, vis, 1, true)[0];
         const base = Math.atan2(t.y - g.py, t.x - g.px);
         g.aim = base;
         aimGun(g, base, s.cd);
@@ -213,7 +225,7 @@ export function updateWeapons(g: Game, dt: number) {
         if (w.timer > 0) break;
         const reach = s.speed * s.dur * 0.75 * g.projSpeedMul + 30;
         const vis = visibleEnemies(g, 0);
-        const t = vis.length ? nearest(g, vis, 1)[0] : null;
+        const t = vis.length ? nearest(g, vis, 1, true)[0] : null;
         if (!t || dist2(t.x, t.y, g.px, g.py) > (reach + t.r) ** 2) {
           w.timer = 0.08;
           w.active = 0;
@@ -259,7 +271,7 @@ export function updateWeapons(g: Game, dt: number) {
           break;
         }
         w.timer = s.cd * g.cdMul;
-        const targets = nearest(g, vis, s.count);
+        const targets = nearest(g, vis, s.count, true);
         const sp = s.speed * g.projSpeedMul;
         for (let k = 0; k < s.count; k++) {
           const t = targets[k % targets.length];

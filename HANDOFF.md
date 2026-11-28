@@ -75,3 +75,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 ## Nov 24: AdMob check
 - Account approved; Policy center clean; app-ads.txt live; EU/UK consent + IDFA explainer active. Both apps "Limited ad serving: Add store" until store-linked (iOS: link the moment Apple approves).
 - **US state regulations message is NOT set up** (Brian chose to wait: below CCPA/state thresholds). Turn it on in AdMob → Privacy & messaging → US state regulations before ~50k US players/yr or before scaling paid ads. No app update needed (Settings → Ad privacy choices already opens the UMP privacy options form).
+
+## Nov 28: courier no longer spins while standing still
+- 3D (`updateHeroYaw` in renderer3d.ts): idle courier holds its stance; upper body twists toward the gun target (±IDLE_TWIST 1.1 rad), feet turn only when a shot lands outside that, once, far enough to bring it inside. Placeholder hero shares the logic.
+- 2D (renderer.ts): held left/right facing, flips only when a new shot goes clearly behind; arm aims at the gun's shot and is clamped in front of the body. Lobby scene too.
+- Sim: gun "focus" (`FOCUS = 1` in weapons.ts): targets behind the current aim count up to 2× farther in squared distance (≈1.4× in distance) for pistol/smg/mg/flamer/bazooka. Idle turning −59% (3D), flips −47% (2D). Campaign bot 6 seeds: 52.7 vs 54.3 runs to clear (noise). FOCUS=2 was +16% harder: don't raise it without re-running `npm run progression`.
