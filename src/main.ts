@@ -38,7 +38,7 @@ import { PORTAL, initPortal, portal } from './portal';
 import { framedByOtherSite, showFramedNotice } from './framing';
 import { tooSlowFor3d } from './perf';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
-import { installModal, resultsModal, settingsModal, welcomeBackModal } from './ui/screens';
+import { androidBetaModal, installModal, resultsModal, settingsModal, welcomeBackModal } from './ui/screens';
 
 type Mode = 'hub' | 'run';
 
@@ -588,7 +588,7 @@ class App {
     audio.bossMode = false;
     audio.intensity = 0.2;
     setTimeout(() => this.mode === 'hub' && this.hub.maybeCalendar(), 500);
-    this.queueInstall();
+    if (!this.queueAndroidBeta()) this.queueInstall();
   }
 
   pause() {
@@ -720,6 +720,44 @@ class App {
     this.profile.grant({ keys: INSTALL_KEYS });
     this.profile.save();
     toast(`Installed! +${INSTALL_KEYS} crate keys`, '#43ffa4');
+  }
+
+  /**
+   * Android players on the website: after a win, invite them into the Google Play beta (at most
+   * twice, a week apart). Every opted-in tester counts toward the 12 Google needs before a public
+   * launch, and the app keeps players better than a browser tab. Kept outside the save on purpose.
+   */
+  private queueAndroidBeta(tries = 0): boolean {
+    if (PORTAL || NATIVE || !/Android/i.test(navigator.userAgent) || this.profile.data.stats.wins < 1) return false;
+    let ask = { asked: 0, n: 0 };
+    try {
+      ask = { ...ask, ...JSON.parse(localStorage.getItem('ds.androidBeta') || '{}') };
+    } catch {
+      /* private mode or bad JSON: treat as never asked */
+    }
+    if (ask.n >= 2 || Date.now() - ask.asked < 7 * 864e5) return false;
+    setTimeout(() => {
+      if (this.mode !== 'hub') return;
+      if (this.modal || this.hub.busy) return tries < 30 && this.queueAndroidBeta(tries + 1);
+      try {
+        localStorage.setItem('ds.androidBeta', JSON.stringify({ asked: Date.now(), n: ask.n + 1 }));
+      } catch {
+        /* private mode */
+      }
+      this.stats.feature('android-beta-offer');
+      this.showModal(
+        androidBetaModal(
+          () => {
+            this.stats.feature('android-beta-open');
+            window.open('./android.html', '_blank', 'noopener');
+            this.closeModal();
+          },
+          () => this.closeModal(),
+        ),
+        'android-beta',
+      );
+    }, tries ? 1000 : 1600);
+    return true;
   }
 
   /**
