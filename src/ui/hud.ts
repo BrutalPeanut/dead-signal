@@ -127,7 +127,7 @@ export class Hud {
     this.speedBtn.textContent = unlocked ? `${speed}×` : '2×';
     this.speedBtn.classList.toggle('locked', !unlocked);
     this.speedBtn.classList.toggle('on', speed > 1);
-    this.speedBtn.style.display = allowed ? '' : 'none';
+    this.speedBtn.hidden = !allowed;
     this.speedBtn.setAttribute('aria-pressed', String(speed > 1));
   }
 

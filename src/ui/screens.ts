@@ -176,6 +176,28 @@ export function androidBetaModal(onGo: () => void, onLater: () => void) {
   );
 }
 
+/**
+ * The one-time Starter Pack, offered after a sector clear (never during a run): a gentle nudge for
+ * players who are clearly enjoying the game. "Not now" is as big as it needs to be, and the caller
+ * rate-limits it (a few times total, days apart).
+ */
+export function starterOfferModal(lines: string[], priceLabel: string, onBuy: () => void, onLater: () => void) {
+  return h(
+    'div.modal',
+    { onclick: onLater },
+    h(
+      'div.sheet.starter-offer',
+      { onclick: (e: Event) => e.stopPropagation(), style: { textAlign: 'center' } },
+      h('div.ps-head', h('small', 'SUPPLY DROP'), h('h2', { style: { fontSize: '24px' } }, 'Starter Pack')),
+      h('p', { style: { margin: '6px 0 10px', color: '#dfe6f2' } }, 'Nice clear, courier. A one-time bundle to speed up the next sectors:'),
+      h('ul.shop-lines', { style: { textAlign: 'left', margin: '0 auto 14px', maxWidth: '260px' } }, lines.map((l) => h('li', l))),
+      h('button.btn.primary.big', { style: { width: '100%' }, onclick: onBuy }, `Get it · ${priceLabel}`),
+      h('button.btn.small', { style: { width: '100%', marginTop: '10px' }, onclick: onLater }, 'Not now'),
+      h('div.help', { style: { marginTop: '8px' } }, 'One per player. Everything in it can also be earned by playing.'),
+    ),
+  );
+}
+
 /** Offer to add the game to the home screen (shown after a win, where the browser supports one-tap install). */
 export function installModal(keys: number, onInstall: () => void, onLater: () => void) {
   return h(

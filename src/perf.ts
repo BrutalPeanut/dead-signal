@@ -7,3 +7,14 @@ export function tooSlowFor3d(is3d: boolean, setting: '3d' | '2d' | undefined, fr
   if (!is3d || setting === '3d' || ms < 15000) return false;
   return (frames * 1000) / ms < 25;
 }
+
+/**
+ * Early check, a few seconds after the page loads (lobby or the first run's "drag to move" wait):
+ * a 3D scene that can't hold 20 fps once warmed up won't get better, and players on such phones
+ * leave in seconds. Only for players who haven't picked a renderer themselves.
+ */
+export const EARLY_PROBE_MS = 3500;
+export function earlyTooSlowFor3d(is3d: boolean, setting: '3d' | '2d' | undefined, frames: number, ms: number): boolean {
+  if (!is3d || setting !== undefined || ms < EARLY_PROBE_MS) return false;
+  return (frames * 1000) / ms < 20;
+}
