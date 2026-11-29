@@ -97,3 +97,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Brian picked it after checks: clear on App Store + Google Play; only overlap is The Callisto Protocol's "Final Transmission" DLC (Krafton, 2023). Store title plan: "Final Transmission: Zombie Survivor".
 - All player-facing text, site pages, manifest, OG image, capacitor appName, Stripe product names renamed. IDs unchanged on purpose: info.deadsignal.game, localStorage keys, Drive file dead-signal-save.json, Supabase project, repo name. Saves untouched.
 - Pending: domain finaltransmission.game (Brian buys) → switch Pages CNAME, keep deadsignal.info redirecting, add new origin to shop-checkout ORIGINS, re-render og.jpg CTA, update ads.txt/AdSense/AdMob site. Play listing title. App Store name ships with 1.0.1. CrazyGames after review. Stripe descriptor still DEADSIGNAL.INFO until domain moves.
+
+## Money tracker (keep it updated)
+- Brian's goal is making money. Single source of truth: Sheet https://claude.ai/artifact/PbydTcdxkSqPsQX59fFx5X (tabs Money + Rename; workbook node feb83040-7fce). Update it whenever a channel changes status.
+- Scheduled task "Money tracker daily update" runs daily 6:33 PM ET on Brian's PC (built-in browser): checks App Store, Play, AdSense/AdMob, CrazyGames, Stripe, Supabase stats; updates the Sheet; pushes Brian only when something needs him.
+- Domain decision: .game is ~$300/yr, so use finaltransmissiongame.com (~$10/yr) once Brian buys it; shop-checkout ORIGINS still needs that origin added then.
