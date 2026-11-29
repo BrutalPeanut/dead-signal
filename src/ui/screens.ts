@@ -185,7 +185,7 @@ export function installModal(keys: number, onInstall: () => void, onLater: () =>
       'div.sheet',
       { onclick: (e: Event) => e.stopPropagation(), style: { textAlign: 'center' } },
       h('img', { src: './icon-192.png', alt: '', width: 84, height: 84, style: { borderRadius: '20px', boxShadow: '0 0 30px rgba(94,242,255,.35)' } }),
-      h('h2', { style: { fontSize: '22px', marginTop: '12px' } }, 'Keep Dead Signal one tap away'),
+      h('h2', { style: { fontSize: '22px', marginTop: '12px' } }, 'Keep Final Transmission one tap away'),
       h('p', { style: { margin: '8px 0 4px', color: '#dfe6f2' } }, 'Add it to your home screen: opens full screen, loads faster, and your progress comes with you.'),
       h('p', { style: { margin: '0 0 14px', fontWeight: '700', color: '#ffd34d' } }, `Bonus: ${keys} crate keys when you install`),
       h('button.btn.primary.big', { style: { width: '100%' }, onclick: onInstall }, 'Add to Home Screen'),
@@ -272,7 +272,7 @@ export function settingsModal(
         : null,
       controlsPicker(s.controls ?? 'drag', onControls),
       h('div', { style: { textAlign: 'center' } }, reset),
-      h('div.help', `Dead Signal · v${__APP_VERSION__.replace(/\.0$/, '')} · ${cloud ? 'progress backs up to the cloud' : 'progress is saved on this device'}`, ' · ', h('a', { href: './guide.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Guide'), ' · ', h('a', { href: './about.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'About'), ' · ', h('a', { href: './privacy.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Privacy'), ' · ', h('a', { href: './legal.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Terms')),
+      h('div.help', `Final Transmission · v${__APP_VERSION__.replace(/\.0$/, '')} · ${cloud ? 'progress backs up to the cloud' : 'progress is saved on this device'}`, ' · ', h('a', { href: './guide.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Guide'), ' · ', h('a', { href: './about.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'About'), ' · ', h('a', { href: './privacy.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Privacy'), ' · ', h('a', { href: './legal.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Terms')),
       h('button.btn', { style: { width: '100%', marginTop: '12px' }, onclick: onClose }, 'Done'),
     ),
   );

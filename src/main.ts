@@ -289,7 +289,7 @@ class App {
     void this.sync.startup(() => this.mode === 'hub');
     // website on a phone turned sideways: a full-screen "turn your phone" card covers the game,
     // so pause the run under it (the store apps lock portrait and never match this)
-    const rot = h('div.rotate-ask', h('div.phone'), 'Turn your phone upright', h('small', 'Dead Signal plays in portrait'));
+    const rot = h('div.rotate-ask', h('div.phone'), 'Turn your phone upright', h('small', 'Final Transmission plays in portrait'));
     document.body.append(rot);
     const sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
     const onTurn = () => {

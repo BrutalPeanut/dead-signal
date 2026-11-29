@@ -1,4 +1,4 @@
-# Dead Signal
+# Final Transmission
 
 A one-thumb sci-fi zombie survivor-like ("bullet heaven") for mobile web, in the spirit of Survivor.io.
 

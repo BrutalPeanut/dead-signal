@@ -1,4 +1,4 @@
-// Stripe → Dead Signal: records paid checkouts (and refunds) in public.purchases.
+// Stripe → Final Transmission: records paid checkouts (and refunds) in public.purchases.
 // Deployed with verify_jwt = false: Stripe can't send a Supabase token.
 // Purchases don't trust the payload: the Checkout Session is re-read from Stripe with
 // STRIPE_SECRET_KEY (a restricted key with Checkout Sessions access is enough), so a forged or

@@ -634,7 +634,7 @@ export class Hub {
             'button.lb-share',
             {
               onclick: () => {
-                const text = `Join my Dead Signal crew! Code: ${o.crew}  ${location.origin}${location.pathname}`;
+                const text = `Join my Final Transmission crew! Code: ${o.crew}  ${location.origin}${location.pathname}`;
                 const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
                 if (nav.share) nav.share({ text }).catch(() => {});
                 else navigator.clipboard?.writeText(text).then(() => toast('Crew invite copied', '#43ffa4'));

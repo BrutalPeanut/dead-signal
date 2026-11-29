@@ -11,7 +11,7 @@ import rogueUrl from '../assets/models/skel_rogue.glb?url';
 
 /**
  * Option D: authored, rigged characters (KayKit by Kay Lousberg, CC0, see scripts/build-models.mjs)
- * restyled as Dead Signal's cast. Rigs and hand-made clips are kept; palettes are repainted at
+ * restyled as Final Transmission's cast. Rigs and hand-made clips are kept; palettes are repainted at
  * runtime (per courier skin / per boss) and sci-fi gear is bolted onto the bones.
  * KayKit models face +Z and stand ~2.2 units tall: we turn them to face +X and scale to sim units.
  */
