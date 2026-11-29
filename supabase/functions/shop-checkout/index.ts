@@ -25,7 +25,7 @@ const STRIPE_VERSION = '2026-04-22.dahlia';
 const EPOCH = Date.UTC(2026, 9, 1);
 const season = () => Math.max(0, Math.floor((Date.now() - EPOCH) / 864e5 / 30));
 
-const ORIGINS = [/^https:\/\/deadsignal\.info$/, /^https:\/\/www\.deadsignal\.info$/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
+const ORIGINS = [/^https:\/\/(www\.)?deadsignal\.info$/, /^https:\/\/(www\.)?finaltransmission\.game$/,/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function cors(origin: string | null) {
