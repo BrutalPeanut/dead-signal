@@ -583,7 +583,7 @@ export class Hub {
   }
 
   private buying = false;
-  private async buy(id: ProductId) {
+  async buy(id: ProductId) {
     if (this.buying) return;
     this.buying = true;
     audio.click();

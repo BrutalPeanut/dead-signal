@@ -19,16 +19,17 @@ const mk = (ads = false) => {
 const run = { won: true, time: 300, kills: 400, gold: 50, level: 10, bossKills: 2, eliteKills: 1, score: 1000 };
 
 describe('ad economy', () => {
-  it('trims base gold and scrap only when ads exist', () => {
+  it('never trims base rewards for skipping ads: ads are a pure bonus', () => {
+    expect(FREE_ECON).toBe(1);
     const off = mk(false).applyRun(3, run, 7);
     const on = mk(true).applyRun(3, run, 7);
-    expect(on.gold / off.gold).toBeCloseTo(FREE_ECON, 1);
-    expect(on.scrap).toBeLessThan(off.scrap);
+    expect(on.gold).toBe(off.gold);
+    expect(on.scrap).toBe(off.scrap);
     expect(on.keys).toBe(off.keys);
-    expect(mk(true).relayRates().goldPerH).toBeLessThan(mk(false).relayRates().goldPerH);
+    expect(mk(true).relayRates()).toEqual(mk(false).relayRates());
   });
 
-  it('a double-rewards ad leaves an ad watcher well ahead of the old baseline', () => {
+  it('a double-rewards ad leaves an ad watcher well ahead of a non-watcher', () => {
     const p = mk(true);
     const g0 = p.data.gold, s0 = p.data.scrap;
     const rw = p.applyRun(3, run, 7);

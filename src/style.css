@@ -285,7 +285,13 @@ textarea {
   box-shadow: 0 0 10px rgba(255, 211, 77, 0.45);
 }
 
-.hud .speed + .pause {
+.hud .speed[hidden] {
+  display: none;
+}
+
+/* with the speed button showing, it takes the push to the right and the pause sits beside it;
+   hidden, the pause keeps its own margin-left: auto (it used to land under the timer) */
+.hud .speed:not([hidden]) + .pause {
   margin-left: 0;
 }
 

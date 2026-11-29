@@ -58,8 +58,8 @@ a run on the autopilot.
 - `src/net/`: Supabase leaderboards, cloud save, Google Drive backup (`drive.appdata` scope only),
   anonymous stats (`stats.ts`).
 - `src/ads/ads.ts`: rewarded-ad providers. `LIVE_ADS = false` until Google approves AdSense +
-  H5 Games Ads; then flip it in a PR. Until then the website shows every ad button labelled "Free" (FreeAds), so all editions have the same UI. With ads on, `Profile.adEcon` trims base gold/scrap to
-  `FREE_ECON` (85%); ads off = no trim.
+  H5 Games Ads; then flip it in a PR. Until then the website shows every ad button labelled "Free" (FreeAds), so all editions have the same UI. Base gold/scrap are the same with ads on or off
+  (`FREE_ECON` = 1): rewarded ads are a pure bonus, never a penalty for skipping them.
 - Web shop (Stripe Checkout): `src/meta/shop.ts` (catalog + `applyPurchases`), `src/net/shop.ts`,
   `supabase/functions/shop-checkout` (prices live here; creates the Checkout session) and
   `supabase/functions/stripe-webhook` (records paid checkouts/refunds in `public.purchases`).

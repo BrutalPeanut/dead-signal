@@ -47,7 +47,12 @@ export interface StashedRun {
 }
 export const RELAY_CAP_H = 8;
 /** Share of base gold and scrap a player gets without watching ads (only when ads exist). */
-export const FREE_ECON = 0.85;
+/**
+ * Base gold/scrap multiplier for players who could watch ads but don't. 1 = no trim: rewarded ads
+ * are a pure bonus (double rewards, relay ×2, sign-in ×2, free keys…), never a penalty for skipping
+ * them. Was 0.85 until Nov 2026; bots showed it only made non-watchers grind ~3% longer.
+ */
+export const FREE_ECON = 1;
 /** Bonus cores for watching an ad right after ascending. */
 export const ASC_AD_BONUS = 0.5;
 /** One ad = 30 minutes of 2× speed, stacking to 2 hours. */
@@ -796,10 +801,9 @@ export class Profile {
     return LAB.some((p) => this.canBuyLab(p.id));
   }
   /**
-   * Set when rewarded ads are available. With ads on, the base gold and scrap from runs and the
-   * relay are trimmed (FREE_ECON) and the optional ads (double rewards, relay ×2, sign-in ×2,
-   * free keys, ascension bonus) more than make it back. With ads off nothing is trimmed, so a
-   * player who has no way to watch one is never penalised.
+   * Set when rewarded ads are available. Base gold and scrap are the same with ads on or off
+   * (FREE_ECON = 1): the optional ads (double rewards, relay ×2, sign-in ×2, free keys, ascension
+   * bonus) only ever add, so nobody is penalised for skipping them.
    */
   adEcon = false;
   econ() {

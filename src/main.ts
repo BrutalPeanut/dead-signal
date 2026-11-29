@@ -26,7 +26,7 @@ import { h, haptic, setHaptics, toast, fmtNum, moveHint } from './ui/dom';
 import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
-import { PRODUCTS, applyPurchases, priceOverride, type Granted, type ProductId } from './meta/shop';
+import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
 import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, playBuy, playOwned, playPrices } from './native';
 import { seasonOf } from './meta/pass';
 import { FOUNDER_PACK, founderStep } from './meta/founder';
@@ -36,9 +36,9 @@ adAudio.unmute = () => audio.muteForAd(false);
 import { Stats, browserSaysNo } from './net/stats';
 import { PORTAL, initPortal, portal } from './portal';
 import { framedByOtherSite, showFramedNotice } from './framing';
-import { tooSlowFor3d } from './perf';
+import { tooSlowFor3d, earlyTooSlowFor3d, EARLY_PROBE_MS } from './perf';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
-import { androidBetaModal, installModal, resultsModal, settingsModal, welcomeBackModal } from './ui/screens';
+import { androidBetaModal, installModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
 
 type Mode = 'hub' | 'run';
 
@@ -153,6 +153,9 @@ class App {
   private acc = 0;
   private interp = new Interp();
   private last = performance.now();
+  /** Early slow-device probe (see earlyTooSlowFor3d): measured from 1.5 s after boot. */
+  private readonly bootAt = performance.now();
+  private probe = { frames: 0, ms: 0, done: false };
   private endT = -1;
 
   /** Real frame time spent in live runs, for the run_end frame-rate figure. */
@@ -560,6 +563,40 @@ class App {
     setTimeout(() => toast(msg, '#ffcf4a'), 1100);
   }
 
+  /**
+   * Slow phone on its first look at the game: switch to the 2D art right away instead of after a
+   * 15 s run, but only while nothing is lost by reloading (in the lobby, or a run still waiting
+   * for its first move). Otherwise the after-run check (tooSlowFor3d) still applies.
+   */
+  private earlyProbe(now: number) {
+    const pr = this.probe;
+    if (pr.done) return;
+    const st = this.profile.data.settings;
+    if (!(this.renderer instanceof Renderer3D) || st.graphics !== undefined || this.filming || document.hidden) {
+      if (!(this.renderer instanceof Renderer3D) || st.graphics !== undefined) pr.done = true;
+      return;
+    }
+    const step = now - this.last;
+    if (now - this.bootAt < 1500 || step >= 250 || this.paused) return;
+    pr.frames++;
+    pr.ms += step;
+    if (pr.ms < EARLY_PROBE_MS) return;
+    pr.done = true;
+    if (!earlyTooSlowFor3d(true, st.graphics, pr.frames, pr.ms)) return;
+    const safe = this.mode === 'hub' ? !this.modalFor : this.mode === 'run' && this.game.waitingForMove;
+    if (!safe) return; // the after-run check catches it
+    st.graphics = '2d';
+    this.profile.save();
+    this.stats.feature('auto-2d-early');
+    void this.stats.flush();
+    try {
+      sessionStorage.setItem('ds.auto2d', '1');
+    } catch {
+      /* the reload still happens; only the explainer toast is lost */
+    }
+    setTimeout(() => location.reload(), 150);
+  }
+
   private backToHub(goNext = false) {
     if (this.gfxSwitched) {
       try {
@@ -588,7 +625,7 @@ class App {
     audio.bossMode = false;
     audio.intensity = 0.2;
     setTimeout(() => this.mode === 'hub' && this.hub.maybeCalendar(), 500);
-    if (!this.queueAndroidBeta()) this.queueInstall();
+    if (!this.queueAndroidBeta() && !(goNext && this.queueStarterOffer())) this.queueInstall();
   }
 
   pause() {
@@ -755,6 +792,49 @@ class App {
           () => this.closeModal(),
         ),
         'android-beta',
+      );
+    }, tries ? 1000 : 1600);
+    return true;
+  }
+
+  /**
+   * After a sector clear, offer the one-time Starter Pack to players who are into the game (3+
+   * sectors cleared): at most 3 times, 3 days apart, only where the shop can actually sell it,
+   * and never during a run. Remembered in localStorage, not the save.
+   */
+  private queueStarterOffer(tries = 0): boolean {
+    const d = this.profile.data;
+    if (!this.hub.shopOn || d.shop?.starter || d.unlocked < 3) return false;
+    if (NATIVE ? !priceOverride.starter : !this.shopLive) return false; // no price from the store yet / web checkout not open
+    let ask = { asked: 0, n: 0 };
+    try {
+      ask = { ...ask, ...JSON.parse(localStorage.getItem('ds.starterOffer') || '{}') };
+    } catch {
+      /* private mode or bad JSON: treat as never asked */
+    }
+    if (ask.n >= 3 || Date.now() - ask.asked < 3 * 864e5) return false;
+    setTimeout(() => {
+      if (this.mode !== 'hub') return;
+      if (this.modal || this.hub.busy) return tries < 30 && this.queueStarterOffer(tries + 1);
+      if (this.profile.data.shop?.starter) return;
+      try {
+        localStorage.setItem('ds.starterOffer', JSON.stringify({ asked: Date.now(), n: ask.n + 1 }));
+      } catch {
+        /* private mode */
+      }
+      this.stats.feature('starter-offer');
+      this.showModal(
+        starterOfferModal(
+          PRODUCTS.starter.lines,
+          price(PRODUCTS.starter),
+          () => {
+            this.stats.feature('starter-offer-buy');
+            this.closeModal();
+            void this.hub.buy('starter');
+          },
+          () => this.closeModal(),
+        ),
+        'starter-offer',
       );
     }, tries ? 1000 : 1600);
     return true;
@@ -1157,6 +1237,7 @@ class App {
       this.renderer.adapt(now - this.last);
       if (now - this.last < 250) (this.runFrames++, (this.runMs += now - this.last));
     }
+    this.earlyProbe(now);
     this.last = now;
     const g = this.game;
 

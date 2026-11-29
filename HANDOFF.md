@@ -102,3 +102,10 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Brian's goal is making money. Single source of truth: Sheet https://claude.ai/artifact/PbydTcdxkSqPsQX59fFx5X (tabs Money + Rename; workbook node feb83040-7fce). Update it whenever a channel changes status.
 - Scheduled task "Money tracker daily update" runs daily 6:33 PM ET on Brian's PC (built-in browser): checks App Store, Play, AdSense/AdMob, CrazyGames, Stripe, Supabase stats; updates the Sheet; pushes Brian only when something needs him.
 - Domain: finaltransmissiongame.com bought Nov 28 on Porkbun (Brian's account brutalpeanut, $11.81/yr auto-renew). Porkbun URL forward (302, wildcard) → https://deadsignal.info/?utm_source=finaltransmissiongame. Do NOT switch the Pages CNAME until AdSense approves deadsignal.info; then: Porkbun DNS → GitHub Pages A/AAAA + www CNAME, public/CNAME, add origin to shop-checkout ORIGINS, deadsignal.info redirects, re-render og.jpg CTA, AdSense/AdMob site + app-ads.txt, Google OAuth origins, Stripe descriptor.
+
+## Nov 28: money review (fun-first)
+- Data (84 real players): 78 started a run, 24 finished one, 7 came back another day. Most first-run quits are retreats at t=0, several on phones getting 5-14 fps in 3D. The lever is the first minute, not more ads.
+- Early slow-device probe (src/perf.ts earlyTooSlowFor3d, App.earlyProbe): 3.5 s of frames from 1.5 s after boot; under 20 fps in auto 3D → 2D + reload, only while nothing is lost (lobby, or a run still waiting for its first move). The 15 s after-run check stays.
+- FREE_ECON 0.85 → 1: no more trim for players who skip ads. Bots (140 runs, seeds 1-3): no-ads 47/53/53, never-watch with old trim 48/54/56, watcher old 41/39/50, watcher now 32/38/44.
+- Starter Pack offer modal after a first sector clear for players with 3+ sectors cleared: max 3 times, 3 days apart (localStorage ds.starterOffer), only where checkout is live (web shopLive / store price on native). Stats: starter-offer, starter-offer-buy.
+- HUD: pause button slid under the timer whenever the speed button was hidden (adjacent-sibling CSS). Fixed with [hidden].
