@@ -158,6 +158,24 @@ export function resultsModal(
   );
 }
 
+/** Android players on the website: invite them into the free Google Play beta. */
+export function androidBetaModal(onGo: () => void, onLater: () => void) {
+  return h(
+    'div.modal',
+    { onclick: onLater },
+    h(
+      'div.sheet',
+      { onclick: (e: Event) => e.stopPropagation(), style: { textAlign: 'center' } },
+      h('img', { src: './icon-192.png', alt: '', width: 84, height: 84, style: { borderRadius: '20px', boxShadow: '0 0 30px rgba(94,242,255,.35)' } }),
+      h('h2', { style: { fontSize: '22px', marginTop: '12px' } }, 'Get the Android app (free beta)'),
+      h('p', { style: { margin: '8px 0 4px', color: '#dfe6f2' } }, 'Full screen, faster, and your progress comes with you. Takes about a minute.'),
+      h('p', { style: { margin: '0 0 14px', fontWeight: '700', color: '#ffd34d' } }, "Beta players get a Founder's Pack at launch"),
+      h('button.btn.primary.big', { style: { width: '100%' }, onclick: onGo }, 'Show me how'),
+      h('button.btn.small', { style: { width: '100%', marginTop: '10px' }, onclick: onLater }, 'Not now'),
+    ),
+  );
+}
+
 /** Offer to add the game to the home screen (shown after a win, where the browser supports one-tap install). */
 export function installModal(keys: number, onInstall: () => void, onLater: () => void) {
   return h(
