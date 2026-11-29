@@ -54,6 +54,29 @@ export interface Submission {
   hero: string;
 }
 
+/**
+ * Score limits the server enforces (supabase/migrations/20261128_board_integrity.sql,
+ * score_plausible). A test keeps the two identical. Calibrated with bots: dailies peak at
+ * 137k / 442 per s (same standard kit for everyone); god-mode endless peaks at ~2,100 per s.
+ */
+export const PLAUSIBLE = {
+  dailyMaxTime: 301,
+  dailyMax: 250_000,
+  dailyBase: 6_500,
+  dailyPerSec: 1_000,
+  endlessBase: 20_000,
+  endlessPerSec: 3_000,
+} as const;
+
+/** Would the server accept this score? Same rule as score_plausible() in SQL. */
+export function plausibleScore(board: string, score: number, time: number): boolean {
+  if (!(score >= 0) || !(time >= 0)) return false;
+  const P = PLAUSIBLE;
+  if (board.startsWith('daily:')) return time <= P.dailyMaxTime && score <= Math.min(P.dailyMax, P.dailyBase + P.dailyPerSec * time);
+  if (board === ENDLESS_BOARD) return score <= P.endlessBase + P.endlessPerSec * time;
+  return false;
+}
+
 export async function submitScore(player: string, name: string, crew: string, s: Submission): Promise<number | null> {
   return rpc<number>('submit_score', {
     p_board: s.board,
