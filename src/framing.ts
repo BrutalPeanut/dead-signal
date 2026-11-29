@@ -20,7 +20,7 @@ export function showFramedNotice(doc: Document = document) {
   const box = doc.createElement('div');
   box.setAttribute('style', 'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b0d12;color:#eaf0f8;font:16px system-ui,sans-serif;text-align:center;padding:24px');
   const title = doc.createElement('div');
-  title.textContent = 'Dead Signal';
+  title.textContent = 'Final Transmission';
   title.setAttribute('style', 'font-size:28px;font-weight:800;color:#5ef2ff');
   const msg = doc.createElement('div');
   msg.textContent = 'This game only runs on its own site.';

@@ -129,7 +129,7 @@ export function cloudModal(sync: CloudSync, onClose: () => void, onReplaced: () 
       down.setAttribute('disabled', '');
       down.textContent = 'Looking…';
       const r = await sync.drivePeek();
-      if (r === 'none') toast('No Dead Signal save in this Google Drive yet', '#8d97ab');
+      if (r === 'none') toast('No Final Transmission save in this Google Drive yet', '#8d97ab');
       else if (r === 'denied') toast('Google sign-in was cancelled', '#ff5470');
       else if (r === 'error') toast('Couldn’t reach Google Drive. Try again', '#ff5470');
       else return confirmReplace('Found in Google Drive', r.v, () => sync.driveAdopt(r.save));
@@ -187,7 +187,7 @@ export function protectModal(sync: CloudSync, onDone: () => void) {
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const standalone = (navigator as Navigator & { standalone?: boolean }).standalone || matchMedia('(display-mode: standalone)').matches;
-  const text = `My Dead Signal sync code: ${code}\nPlay: https://deadsignal.info (Settings → Cloud save → Use a code)`;
+  const text = `My Final Transmission sync code: ${code}\nPlay: https://deadsignal.info (Settings → Cloud save → Use a code)`;
   const done = (saved: boolean) => {
     sync.markReminded(saved);
     onDone();
@@ -196,7 +196,7 @@ export function protectModal(sync: CloudSync, onDone: () => void) {
   share.onclick = async () => {
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Dead Signal sync code', text });
+        await navigator.share({ title: 'Final Transmission sync code', text });
         toast('Saved! Keep that message', '#43ffa4');
         return done(true);
       }

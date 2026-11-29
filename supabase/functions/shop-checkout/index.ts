@@ -1,4 +1,4 @@
-// Dead Signal web shop: starts a Stripe Checkout for one product and returns its URL.
+// Final Transmission web shop: starts a Stripe Checkout for one product and returns its URL.
 // Deployed to Supabase project "dead-signal" with verify_jwt = false (the game calls it with the
 // publishable key, which isn't a JWT). Secrets (set by the owner in Supabase → Edge Functions →
 // Secrets): STRIPE_SECRET_KEY. SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -16,7 +16,7 @@ const GAME_LIMITED = 'txcd_10201001';
 const PRODUCTS: Record<string, { name: string; desc: string; amount: number; once: 'ever' | 'season'; tax: string }> = {
   starter: { name: 'Starter Pack', desc: 'Epic gun mod, 10 crate keys, 3,000 gold and 100 scrap. One per player.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
   pass: { name: 'Signal Pass+', desc: 'Unlocks the premium reward track for the current season.', amount: 499, once: 'season', tax: GAME_LIMITED },
-  adfree: { name: 'Skip Ads', desc: 'Every ad reward in Dead Signal, instantly, without watching the ad. Forever.', amount: 799, once: 'ever', tax: GAME_PERMANENT },
+  adfree: { name: 'Skip Ads', desc: 'Every ad reward in Final Transmission, instantly, without watching the ad. Forever.', amount: 799, once: 'ever', tax: GAME_PERMANENT },
 };
 // pinned so an account-level API upgrade can't change request/response shapes under us
 const STRIPE_VERSION = '2026-04-22.dahlia';
@@ -77,7 +77,7 @@ Deno.serve(async (req) => {
     'line_items[0][quantity]': '1',
     'line_items[0][price_data][currency]': 'usd',
     'line_items[0][price_data][unit_amount]': String(product.amount),
-    'line_items[0][price_data][product_data][name]': `Dead Signal: ${product.name}`,
+    'line_items[0][price_data][product_data][name]': `Final Transmission: ${product.name}`,
     'line_items[0][price_data][product_data][description]': product.desc,
     'line_items[0][price_data][product_data][tax_code]': product.tax,
     // the price players see is what they pay: tax is included, not added at checkout

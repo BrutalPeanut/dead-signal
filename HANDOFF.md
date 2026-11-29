@@ -92,3 +92,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Stripe: still needs Brian to sign in and activate; then flip the shop to live keys.
 - Stripe LIVE (Nov 28): account "BrutalPeanut Games", Managed Payments on, descriptor DEADSIGNAL.INFO. STRIPE_SECRET_KEY = restricted rk_live (Checkout Sessions write only). Live webhook "dead-signal-shop" (3 events) → stripe-webhook.
 - stripe-webhook now re-reads each Checkout Session from Stripe with STRIPE_SECRET_KEY instead of trusting the payload, so purchases deliver even though STRIPE_WEBHOOK_SECRET is still the old test whsec. Refunds still require a valid signature: until Brian swaps in the live whsec, refunds don't revoke items (rare; harmless).
+
+## Nov 28: renamed to "Final Transmission"
+- Brian picked it after checks: clear on App Store + Google Play; only overlap is The Callisto Protocol's "Final Transmission" DLC (Krafton, 2023). Store title plan: "Final Transmission: Zombie Survivor".
+- All player-facing text, site pages, manifest, OG image, capacitor appName, Stripe product names renamed. IDs unchanged on purpose: info.deadsignal.game, localStorage keys, Drive file dead-signal-save.json, Supabase project, repo name. Saves untouched.
+- Pending: domain finaltransmission.game (Brian buys) → switch Pages CNAME, keep deadsignal.info redirecting, add new origin to shop-checkout ORIGINS, re-render og.jpg CTA, update ads.txt/AdSense/AdMob site. Play listing title. App Store name ships with 1.0.1. CrazyGames after review. Stripe descriptor still DEADSIGNAL.INFO until domain moves.

@@ -367,7 +367,7 @@ export class Profile {
   /**
    * Replace this device's progress with a save from the cloud. Keeps this device's settings
    * (sound, controls, graphics) and sync code. Returns false (and changes nothing) if the save
-   * isn't a valid Dead Signal save.
+   * isn't a valid Final Transmission save.
    */
   adopt(raw: unknown, code?: string): boolean {
     const d = normalizeSave(raw);

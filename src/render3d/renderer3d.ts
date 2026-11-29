@@ -81,7 +81,7 @@ const FLASH_ELITE = new THREE.Color(1.7, 1.7, 1.7);
 
 
 /**
- * Three.js renderer for Dead Signal. Drop-in replacement for the 2D Renderer: same public surface
+ * Three.js renderer for Final Transmission. Drop-in replacement for the 2D Renderer: same public surface
  * (fx, joystick, guide, setGame, resize, adapt, render) and it reads the exact same sim state,
  * so gameplay, balance and UI are untouched; only the picture changes.
  */
