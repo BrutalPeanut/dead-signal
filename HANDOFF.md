@@ -83,3 +83,10 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Nov 28 follow-up: idle feet stay planted; they pivot only for a sustained threat (two shots in a row outside the twist range, same side), speed-capped at IDLE_TURN_SPEED 3.5 rad/s. Early-run test (sector 5, first 20 s): 0 pivots (was a 60–100° swing almost every shot). 2D flips need two shots in a row behind. 2D gun shots are drawn GUN_LIFT=20 above the sim position (they came out of the courier's hips).
 - Nov 28 root cause of the 3D idle spin: AuthoredHero.update added the upper-body twist to spine/chest every frame; the Idle clip doesn't key those bones, so it accumulated (torso ~12 turns/s while standing still). Now undone before the mixer runs, like the hips lift. Torso twist stays within ±1.3 rad (0.08 turns/s).
 - Nov 28: deadsignal.info/android.html (2-step Android beta: Google Group then Play opt-in) linked in every page nav + sitemap. Website Android visitors get an in-game 'Get the Android app' offer after a win (max 2, a week apart; localStorage ds.androidBeta, not in the save; stats features android-beta-offer/open).
+
+## Nov 28: money setup
+- Play: enrolled in the 15% service fee (account group = BrutalPeanut only, answered No/No).
+- Apple: legal entity saved, Paid Apps Agreement signed (Pending User Info until Brian adds bank + W-9).
+- Apple DSA: declared NOT a trader. EU (27 countries) stays off for the app; to add EU later, switch to trader with a non-home address (LLC / virtual mailbox) first.
+- iOS IAPs: review screenshot (shop sheet, 1170x2532) uploaded on all three. They stay "Prepare for Submission"; attach them to the 1.0.1 version once 1.0.0 is approved and the agreement is Active.
+- Stripe: still needs Brian to sign in and activate; then flip the shop to live keys.
