@@ -90,3 +90,5 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Apple DSA: declared NOT a trader. EU (27 countries) stays off for the app; to add EU later, switch to trader with a non-home address (LLC / virtual mailbox) first.
 - iOS IAPs: review screenshot (shop sheet, 1170x2532) uploaded on all three. They stay "Prepare for Submission"; attach them to the 1.0.1 version once 1.0.0 is approved and the agreement is Active.
 - Stripe: still needs Brian to sign in and activate; then flip the shop to live keys.
+- Stripe LIVE (Nov 28): account "BrutalPeanut Games", Managed Payments on, descriptor DEADSIGNAL.INFO. STRIPE_SECRET_KEY = restricted rk_live (Checkout Sessions write only). Live webhook "dead-signal-shop" (3 events) → stripe-webhook.
+- stripe-webhook now re-reads each Checkout Session from Stripe with STRIPE_SECRET_KEY instead of trusting the payload, so purchases deliver even though STRIPE_WEBHOOK_SECRET is still the old test whsec. Refunds still require a valid signature: until Brian swaps in the live whsec, refunds don't revoke items (rare; harmless).
