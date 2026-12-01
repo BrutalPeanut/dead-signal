@@ -6,6 +6,11 @@
  * Keyboard (WASD / arrows) always works on desktop.
  */
 export type ControlMode = 'drag' | 'left' | 'right';
+
+/** A tap inside an embedded (iframe) copy of the game that doesn't have keyboard focus yet should take it. */
+export function needsFrameFocus(embedded: boolean, hasFocus: boolean): boolean {
+  return embedded && !hasFocus;
+}
 export class Input {
   mx = 0;
   my = 0;
@@ -27,6 +32,12 @@ export class Input {
       this.keys.add(e.key.toLowerCase());
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    // Embedded in a portal iframe (Newgrounds, itch.io, CrazyGames), a tap on the game never gives the
+    // frame keyboard focus: the joystick's preventDefault cancels the browser's focus-on-click, so
+    // WASD/arrows went to the portal page instead. Take focus on any tap inside the frame.
+    window.addEventListener('pointerdown', () => {
+      if (needsFrameFocus(window.top !== window, document.hasFocus())) window.focus();
+    }, true);
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.release();
