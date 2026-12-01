@@ -1,4 +1,4 @@
-# Dead Signal — ad kit
+# Final Transmission — ad kit
 
 Vertical 9:16 videos (1080×1920, 30 fps, 15 s) for TikTok, Instagram/Facebook Reels, YouTube Shorts
 and Reddit video ads. The soundtrack is the game's own: its sound effects, rendered in sync with
@@ -7,13 +7,13 @@ original audio in the platform's editor (TikTok's Commercial Music Library, Meta
 
 | File | Hook (first 2 s) | Angle |
 |---|---|---|
-| `ads/dead-signal-horde.mp4` | Zoom-out reveal: 1 COURIER VS 500 ZOMBIES | Scale and chaos |
-| `ads/dead-signal-flamethrower.mp4` | The real level-up card, then the evolution | Power fantasy, build choices |
-| `ads/dead-signal-boss.mp4` | BOSS INCOMING → BOSS DOWN | Boss and challenge |
-| `ads/dead-signal-minute1-vs-minute5.mp4` | MINUTE 1 → MINUTE 5 | Progression |
+| `ads/final-transmission-horde.mp4` | Zoom-out reveal: 1 COURIER VS 500 ZOMBIES | Scale and chaos |
+| `ads/final-transmission-flamethrower.mp4` | The real level-up card, then the evolution | Power fantasy, build choices |
+| `ads/final-transmission-boss.mp4` | BOSS INCOMING → BOSS DOWN | Boss and challenge |
+| `ads/final-transmission-minute1-vs-minute5.mp4` | MINUTE 1 → MINUTE 5 | Progression |
 
-Every video has a running kill counter and ends on a 2.5 s card: **DEAD SIGNAL · FREE TO PLAY ·
-PLAY NOW · deadsignal.info**. Nothing claims "browser only" or "no download", so the same videos
+Every video has a running kill counter and ends on a 2.5 s card: **FINAL TRANSMISSION · FREE TO PLAY ·
+PLAY NOW · finaltransmissiongame.com** (forwards to the game). Nothing claims "browser only" or "no download", so the same videos
 work once the game is on Google Play and the App Store (swap the URL line for store badges then).
 
 ## Tagged links (one per placement)
@@ -35,7 +35,7 @@ No tracking pixels: the privacy policy promises no third-party trackers, and the
 
 **Primary text (Meta / Reddit)**
 - One thumb, a thousand zombies. Pick upgrades, evolve your guns, survive 5 minutes. Free to play.
-- Your flamethrower just evolved. The horde didn't. Play Dead Signal free at deadsignal.info.
+- Your flamethrower just evolved. The horde didn't. Play Final Transmission free at finaltransmissiongame.com.
 - 20 sectors, 4 bosses, and a horde that never stops. How long can you last?
 
 **Headlines (≤ 40 chars)**

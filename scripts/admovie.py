@@ -180,11 +180,12 @@ def main():
         e0, e1 = ts(game_t), ts(game_t + END)
         pop = lambda d: '{\\fad(80,0)\\fscx60\\fscy60\\t(%d,%d,\\fscx108\\fscy108)\\t(%d,%d,\\fscx100\\fscy100)}' % (d, d + 140, d + 140, d + 240)
         ass += [
-            f'Dialogue: 2,{e0},{e1},Title,,0,0,0,,{{\\pos(540,700)}}{pop(0)}DEAD SIGNAL\n',
-            f'Dialogue: 2,{e0},{e1},Body,,0,0,0,,{{\\pos(540,860)}}{pop(120)}FREE TO PLAY\n',
-            f'Dialogue: 1,{e0},{e1},Fx,,0,0,0,,{{\\pos(540,1040)\\an5\\1c{C["Y"]}\\bord0\\shad0\\p1}}{pop(240)}m 40 0 l 680 0 b 702 0 720 18 720 40 l 720 140 b 720 162 702 180 680 180 l 40 180 b 18 180 0 162 0 140 l 0 40 b 0 18 18 0 40 0{{\\p0}}\n',
-            f'Dialogue: 2,{e0},{e1},Btn,,0,0,0,,{{\\pos(540,1046)}}{pop(240)}PLAY NOW\n',
-            f'Dialogue: 2,{e0},{e1},Body,,0,0,0,,{{\\pos(540,1235)\\fs70}}{pop(360)}deadsignal.info\n',
+            f'Dialogue: 2,{e0},{e1},Title,,0,0,0,,{{\\pos(540,640)\\fs150}}{pop(0)}FINAL\n',
+            f'Dialogue: 2,{e0},{e1},Title,,0,0,0,,{{\\pos(540,790)\\fs118}}{pop(60)}TRANSMISSION\n',
+            f'Dialogue: 2,{e0},{e1},Body,,0,0,0,,{{\\pos(540,930)}}{pop(120)}FREE TO PLAY\n',
+            f'Dialogue: 1,{e0},{e1},Fx,,0,0,0,,{{\\pos(540,1080)\\an5\\1c{C["Y"]}\\bord0\\shad0\\p1}}{pop(240)}m 40 0 l 680 0 b 702 0 720 18 720 40 l 720 140 b 720 162 702 180 680 180 l 40 180 b 18 180 0 162 0 140 l 0 40 b 0 18 18 0 40 0{{\\p0}}\n',
+            f'Dialogue: 2,{e0},{e1},Btn,,0,0,0,,{{\\pos(540,1086)}}{pop(240)}PLAY NOW\n',
+            f'Dialogue: 2,{e0},{e1},Body,,0,0,0,,{{\\pos(540,1270)\\fs58}}{pop(360)}finaltransmissiongame.com\n',
         ]
         assp = os.path.join(tmp, 'ad.ass')
         open(assp, 'w').write(''.join(ass))
@@ -211,7 +212,7 @@ def main():
             w.setframerate(SR)
             w.writeframes((out_audio * 32767).astype(np.int16).tobytes())
 
-        dst = os.path.join(out, f'dead-signal-{name}.mp4')
+        dst = os.path.join(out, f'final-transmission-{name}.mp4')
         subprocess.run([
             'ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(FPS), '-i', os.path.join(frames, '%05d.jpg'), '-i', wavp,
             '-vf', f'scale=1080:1920:flags=lanczos,setsar=1,subtitles={assp}',

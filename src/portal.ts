@@ -1,5 +1,5 @@
 /**
- * Web-portal builds. `npm run build:crazygames` compiles the same game with __PORTAL__ set, which
+ * Web-portal builds. `npm run build:crazygames` (also build:itch, build:newgrounds) compiles the same game with __PORTAL__ set, which
  * swaps a few edges of the app for the portal's SDK:
  *  - ads: rewarded ads through the portal (never Google's script, never an ad of our own)
  *  - saves: the portal's data module (syncs to the player's portal account) instead of bare
@@ -8,7 +8,14 @@
  * The normal site build has __PORTAL__ = '' and none of this runs.
  */
 declare const __PORTAL__: string;
-export const PORTAL: '' | 'crazygames' = typeof __PORTAL__ !== 'undefined' && __PORTAL__ === 'crazygames' ? 'crazygames' : '';
+export type PortalName = '' | 'crazygames' | 'itch' | 'newgrounds';
+const PORTALS: PortalName[] = ['crazygames', 'itch', 'newgrounds'];
+/**
+ * Which edition this is. 'itch' and 'newgrounds' are plain embedded builds: no portal SDK, every ad
+ * bonus free (no ad network on someone else's site), and like every portal build no shop, cloud
+ * sync, Drive backup or install offer.
+ */
+export const PORTAL: PortalName = typeof __PORTAL__ !== 'undefined' && (PORTALS as string[]).includes(__PORTAL__) ? (__PORTAL__ as PortalName) : '';
 
 interface AdCallbacks {
   adStarted?: () => void;
