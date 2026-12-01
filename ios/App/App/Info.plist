@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Dead Signal</string>
+	<string>Final Transmission</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -29,7 +29,7 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSUserTrackingUsageDescription</key>
-	<string>Dead Signal shows optional reward ads. Allowing tracking lets those ads be more relevant to you; the game works the same either way.</string>
+	<string>Final Transmission shows optional reward ads. Allowing tracking lets those ads be more relevant to you; the game works the same either way.</string>
 	<key>SKAdNetworkItems</key>
 	<array>
 		<dict>

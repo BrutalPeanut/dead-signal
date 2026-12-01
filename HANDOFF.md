@@ -109,3 +109,7 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - FREE_ECON 0.85 → 1: no more trim for players who skip ads. Bots (140 runs, seeds 1-3): no-ads 47/53/53, never-watch with old trim 48/54/56, watcher old 41/39/50, watcher now 32/38/44.
 - Starter Pack offer modal after a first sector clear for players with 3+ sectors cleared: max 3 times, 3 days apart (localStorage ds.starterOffer), only where checkout is live (web shopLive / store price on native). Stats: starter-offer, starter-offer-buy.
 - HUD: pause button slid under the timer whenever the speed button was hidden (adjacent-sibling CSS). Fixed with [hidden].
+
+## Nov 30: Apple rejected 1.0.0 (build 17), guideline 2.1(b)
+- Reason: "one or more In-App Purchase products have not been submitted for review" (Paid Apps Agreement went Active, so StoreKit now returns products and the shop shows). Fix: submit the 3 IAPs with 1.0.0 + new binary.
+- Native display names → "Final Transmission" (Info.plist CFBundleDisplayName + ATT text, Android strings). App Store name → "Final Transmission", subtitle "Zombie Survivor", so binary and listing match.
