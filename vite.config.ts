@@ -19,11 +19,10 @@ export default defineConfig({
         if (nativeName)
           // the app ships its own files: no web manifest, canonical link or install prompt
           return html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="canonical"[^>]*>/, '');
-        if (portalName !== 'crazygames') return html;
-        return html
-          .replace('</title>', '</title>\n    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>')
-          .replace(/\s*<link rel="manifest"[^>]*>/, '')
-          .replace(/\s*<link rel="canonical"[^>]*>/, '');
+        if (!portalName) return html;
+        const out = html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="canonical"[^>]*>/, '');
+        if (portalName !== 'crazygames') return out; // itch.io / Newgrounds: no SDK to load
+        return out.replace('</title>', '</title>\n    <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>');
       },
     },
   ],

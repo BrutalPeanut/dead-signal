@@ -115,3 +115,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Native display names → "Final Transmission" (Info.plist CFBundleDisplayName + ATT text, Android strings). App Store name → "Final Transmission", subtitle "Zombie Survivor", so binary and listing match.
 - Added an explicit "Restore purchases" button in the shop on native (Apple expects one for non-consumables); hub.onRestore → playOwned() → applyPurchases. Build 19 cancelled for this; the resubmission uses the next build.
 - Nov 30 10:39 PM: RESUBMITTED. Cancelled the rejected submission, added 1.0.0 (build 20) to the draft submission holding the 3 IAPs (Add for Review ▾ → existing draft), Submit for Review → "4 Items Submitted", Waiting for Review. App Store name now "Final Transmission: Zombies" (subtitle unchanged). Description/review notes renamed + IAP section and Restore purchases mention. Builds 18 (release/ios-1.0.0 branch, started separately) and 19 (cancelled late, no restore button) exist in TestFlight; ignore them.
+
+## Nov 30: itch.io + Newgrounds editions, renamed ad videos
+- PORTAL now '' | 'crazygames' | 'itch' | 'newgrounds'. `npm run build:itch` / `build:newgrounds` → dist-<portal>/ + dead-signal-<portal>.zip (1.8 MB). Plain embedded build: no SDK, FreeAds (no ad network on their pages), no shop/cloud sync/Drive/install offer (same as every portal). Stats source = portal name.
+- marketing/ads videos re-cut with a FINAL TRANSMISSION end card (finaltransmissiongame.com); scripts/admovie.py end card updated for future renders.
+- Testers Community Pro ($25, 25 testers) paid by Brian Nov 30; app details still to submit (pane not signed in to their site).

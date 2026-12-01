@@ -301,6 +301,7 @@ class FreeAds implements AdProvider {
 function pick(): AdProvider {
   // portal builds only ever use the portal's ads
   if (PORTAL === 'crazygames') return new CrazyAds();
+  if (PORTAL) return new FreeAds(); // itch.io / Newgrounds: no ad network of ours on their pages
   if (NATIVE) return new NativeAds();
   try {
     const q = new URLSearchParams(location.search).get('ads');
