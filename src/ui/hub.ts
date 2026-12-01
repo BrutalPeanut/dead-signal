@@ -102,6 +102,8 @@ export class Hub {
   /** Web shop: shown once Stripe is live (or with ?shop=1); onBuy goes to Stripe Checkout. */
   shopOn = false;
   onBuy: (id: ProductId) => Promise<void> = async () => {};
+  /** App stores: re-deliver one-time purchases (Starter Pack, Skip Ads) owned by this store account. */
+  onRestore: (() => Promise<void>) | null = null;
 
   constructor(private p: Profile, private onDeploy: (sector: number, mode: RunMode) => void, private onSettings: () => void) {
     this.sector = p.data.unlocked;
@@ -577,9 +579,23 @@ export class Hub {
         NATIVE ? `Paid through ${STORE_NAME}. Items arrive right away. ` : 'Secure checkout by Stripe. Items arrive in the game as soon as you return. ',
         h('a', { href: './legal.html', target: '_blank', rel: 'noopener' }, 'Terms & refunds'),
       ),
+      NATIVE && this.onRestore
+        ? h('button.btn.ghost.shop-restore', { style: { width: '100%', marginTop: '6px' }, onclick: () => this.restore() }, 'Restore Purchases')
+        : null,
       h('button.btn.ghost', { style: { width: '100%', marginTop: '6px' }, onclick: () => this.closeModal() }, 'Close'),
     );
     this.present(sheet, 'shop');
+  }
+
+  private async restore() {
+    if (this.buying || !this.onRestore) return;
+    this.buying = true;
+    audio.click();
+    try {
+      await this.onRestore();
+    } finally {
+      this.buying = false;
+    }
   }
 
   private buying = false;
