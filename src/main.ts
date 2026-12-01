@@ -37,6 +37,7 @@ import { Stats, browserSaysNo } from './net/stats';
 import { PORTAL, initPortal, portal } from './portal';
 import { framedByOtherSite, showFramedNotice } from './framing';
 import { tooSlowFor3d, earlyTooSlowFor3d, EARLY_PROBE_MS } from './perf';
+import { ftueEnd, ftueReached } from './ftue';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
 import { androidBetaModal, installModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
 
@@ -166,6 +167,8 @@ class App {
   /** Active time since the last 'leave' event (the tab being visible counts, background doesn't). */
   private activeFrom = performance.now();
   private retreated = false;
+  /** First-run funnel milestones already reported (null outside a player's very first run). */
+  private ftue: Set<string> | null = null;
 
   statsOn() {
     const s = this.profile.data.settings.stats;
@@ -527,6 +530,10 @@ class App {
     this.runFrames = this.runMs = 0;
     this.retreated = false;
     this.stats.track('run_start', { s: sector, m: mode, d: { gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
+    const runsBefore = this.profile.data.stats.runs;
+    this.ftue = mode === 'campaign' && runsBefore === 0 ? new Set() : null;
+    if (this.ftue) this.stats.feature('ftue:start');
+    else if (runsBefore === 1) this.stats.feature('ftue:run2');
     this.renderer.setGame(this.game);
     this.renderer.fx.parts.length = 0;
     this.renderer.fx.decals.length = 0;
@@ -989,6 +996,8 @@ class App {
         power: this.profile.power(),
       },
     });
+    if (this.ftue) this.stats.feature('ftue:' + ftueEnd(r.won, this.retreated), { t: Math.round(r.time) });
+    this.ftue = null;
     this.retreated = false;
     // Slow device: a 3D run (15+ s of measured play) under 25 fps switches to the classic 2D art, unless the
     // player picked 3D themselves in Settings. Applied on the way back to the lobby (needs a reload:
@@ -1309,6 +1318,13 @@ class App {
     }
     if (this.mode === 'run') {
       this.hud.update(this.game, this.renderer.fx.banners);
+      if (this.ftue) {
+        for (const step of ftueReached({ moved: this.input.moved, kills: this.game.kills, level: this.game.level, time: this.game.time })) {
+          if (this.ftue.has(step)) continue;
+          this.ftue.add(step);
+          this.stats.feature('ftue:' + step);
+        }
+      }
       if (now - this.stashAt > 5000) this.stashRun();
       if (this.storyPending && !this.game.waitingForMove) {
         this.storyPending = false;
