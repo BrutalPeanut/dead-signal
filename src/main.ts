@@ -402,6 +402,15 @@ class App {
       this.stats.feature(`checkout:${id}`);
       this.thank(applyPurchases(this.profile, [r]));
     };
+    this.hub.onRestore = async () => {
+      toast('Checking your purchases…', '#8d97ab');
+      const owned = await playOwned();
+      const got = applyPurchases(this.profile, owned);
+      this.stats.feature('restore');
+      if (got.length) this.thank(got);
+      else toast(owned.length ? 'Your purchases are already in your account' : 'No purchases to restore on this account', '#8d97ab');
+      this.hub.refresh();
+    };
     void initBilling().then(async (ok) => {
       if (!ok) return;
       Object.assign(priceOverride, playPrices);

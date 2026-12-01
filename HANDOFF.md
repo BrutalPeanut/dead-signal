@@ -113,3 +113,4 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 ## Nov 30: Apple rejected 1.0.0 (build 17), guideline 2.1(b)
 - Reason: "one or more In-App Purchase products have not been submitted for review" (Paid Apps Agreement went Active, so StoreKit now returns products and the shop shows). Fix: submit the 3 IAPs with 1.0.0 + new binary.
 - Native display names → "Final Transmission" (Info.plist CFBundleDisplayName + ATT text, Android strings). App Store name → "Final Transmission", subtitle "Zombie Survivor", so binary and listing match.
+- Added an explicit "Restore purchases" button in the shop on native (Apple expects one for non-consumables); hub.onRestore → playOwned() → applyPurchases. Build 19 cancelled for this; the resubmission uses the next build.
