@@ -182,6 +182,17 @@ export async function playBuy(product: PlayKey, playerId: string, season: number
   }
 }
 
+/** "Restore Purchases": sync with the store (App Store asks the player to sign in if needed), then list owned items. */
+export async function playRestore(): Promise<PlayRow[]> {
+  if (!np) return [];
+  try {
+    await np.NativePurchases.restorePurchases();
+  } catch {
+    // cancelled sign-in or offline: still report whatever this device already knows about
+  }
+  return playOwned();
+}
+
 /** Owned one-time products (Starter Pack, Skip Ads) still on this Google account, for restores. */
 export async function playOwned(): Promise<PlayRow[]> {
   if (!np) return [];

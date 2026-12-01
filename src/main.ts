@@ -27,7 +27,7 @@ import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
 import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
-import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, playBuy, playOwned, playPrices } from './native';
+import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, playBuy, playOwned, playRestore, playPrices } from './native';
 import { seasonOf } from './meta/pass';
 import { FOUNDER_PACK, founderStep } from './meta/founder';
 import { claimPurchases, shopStatus, startCheckout } from './net/shop';
@@ -410,6 +410,16 @@ class App {
       const owned = await playOwned();
       if (owned.length) this.thank(applyPurchases(this.profile, owned));
     });
+    this.hub.onRestore = async () => {
+      toast('Checking your purchases…', '#8d97ab');
+      const owned = await playRestore();
+      const got = applyPurchases(this.profile, owned);
+      this.profile.save();
+      this.stats.feature('restore');
+      if (got.length) return this.thank(got);
+      toast(owned.length ? 'Purchases restored. You already have everything.' : 'No purchases to restore on this account.', '#8d97ab');
+      this.hub.refresh();
+    };
   }
 
   private async buy(id: ProductId) {
