@@ -73,6 +73,12 @@ export interface RunResult {
 
 /** Most ad rerolls a player can take in one run. */
 export const AD_REROLL_MAX = 2;
+/**
+ * Boss HP in the Sector 1 training run (a first-timer's very first boss). 0.525 = the old 0.7 with a
+ * quarter off: a sloppy beginner bot (stands still 40% of the time, ignores gems) went from winning
+ * 61% to 86% of training runs (with the 1.5× pickup radius); a decent player still gets a ~17 s fight.
+ */
+export const TUTORIAL_BOSS_HP = 0.525;
 
 export class Game {
   readonly rng: Rng;
@@ -204,6 +210,8 @@ export class Game {
       mods = { ...mods, enemyDmg: mods.enemyDmg * 0.55, enemySpeed: mods.enemySpeed * 0.9 };
       this.mods = mods;
       base.regen += 0.006;
+      // a wider XP pull: first-timers stand still a lot and don't chase gems yet
+      base.pickup *= 1.5;
     }
     if (mods.startWeapon) base.startWeapon = mods.startWeapon;
     this.base = base;
@@ -515,7 +523,7 @@ export class Game {
     this.shots.length = 0;
     const cr = Math.min(this.viewW, this.viewH) * 0.95 + 20;
     this.cage = { x: this.px, y: this.py, r: Math.max(215, cr) };
-    const hp = def.hp * this.chapter.hpMul * this.mods.enemyHp * this.endlessRamp() * hpScale(this.T) * (mid ? 1.3 : 1.5) * 0.45 * (this.mods.tutorial ? 0.7 : 1);
+    const hp = def.hp * this.chapter.hpMul * this.mods.enemyHp * this.endlessRamp() * hpScale(this.T) * (mid ? 1.3 : 1.5) * 0.45 * (this.mods.tutorial ? TUTORIAL_BOSS_HP : 1);
     const b: Enemy = {
       id: this.newId(),
       kind: 'boss',

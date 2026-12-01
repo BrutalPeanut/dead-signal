@@ -73,9 +73,12 @@ a run on the autopilot.
 - `supabase/migrations/`: SQL for the `dead-signal` Supabase project (tables are locked; clients
   only call RPCs). Reporting views live in the `stats` schema (`stats.retention`, `stats.sectors`,
   `stats.funnel`, `stats.ads`, `stats.playtime`, `stats.exits`, `stats.features`, `stats.perf`,
-  `stats.sources`, `stats.run_quits`, `stats.first_session`, `stats.traffic`, `stats.sales`). Views count only
-  real people (`stats.humans`: sent a first tap/key, started a run, or came from a touch
-  device); crawlers that load the page are in `stats.traffic` only.
+  `stats.sources`, `stats.run_quits`, `stats.first_session`, `stats.traffic`, `stats.sales`,
+  `stats.channels` (web vs iPhone/Android app vs portals), `stats.ftue` (first-run funnel)). Views count
+  only real people (`stats.humans`: sent a real tap/key, or played 5+ s of a run). Instant start
+  auto-starts a run for every page load, so `run_start` alone is NOT a person; crawlers that load the
+  page are in `stats.traffic` only. Until the apps are public, app rows are App Review, Google's
+  pre-launch robots and TestFlight, not players.
 - `src/portal.ts`: web-portal editions. `npm run build:crazygames` builds the same game with
   `__PORTAL__ = 'crazygames'` (CrazyGames SDK for rewarded ads, saves and gameplay events; our
   cloud sync, Drive backup, install offer and Google ads are off) into `dist-crazygames/` and
