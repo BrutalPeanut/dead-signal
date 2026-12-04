@@ -6,7 +6,8 @@
 -- more than 5 seconds of a run (run time stays at 0 until the first move, so crawlers never get there;
 -- this also keeps players from before the 'input' event existed).
 --
--- stats.channels splits people by where they played (web, iPhone app, Android app, portals). Until
+-- stats.channels splits people by where they played (median_minutes = minutes actually played in runs;
+-- re-applied Dec 4 as stats_v4b_channels_play_minutes, it first counted tab-open time) (web, iPhone app, Android app, portals). Until
 -- the apps are public, their rows are App Review, Google's pre-launch robots and TestFlight.
 -- stats.ftue is the first-run funnel: landed in the run → moved → first kill → first level-up →
 -- 30/60/90 s → how it ended → came back for a second run.
@@ -31,7 +32,7 @@ with s as (
     bool_or(ev.kind = 'run_end') as finished,
     bool_or(ev.kind = 'run_end' and (ev.data->>'won')::boolean) as won,
     count(distinct ev.day) filter (where ev.kind = 'session') as days,
-    coalesce(sum((ev.data->>'secs')::int) filter (where ev.kind = 'leave'), 0) as secs
+    coalesce(sum((ev.data->>'time')::numeric) filter (where ev.kind = 'run_end'), 0) as secs
   from stats.ev group by ev.player
 )
 select s.channel,
