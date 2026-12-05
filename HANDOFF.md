@@ -145,3 +145,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Android build 10 approved on the closed track (Dec 4). Testers Community: Day 3/16. Play: 12 testers opted in.
 - Money: 0 live Stripe sales; App Store $0; CrazyGames still rejected (Nov 21 build had the iframe keyboard bug; rejected games can't add a version, a resubmission is a new 'Submit a game').
 - Desktop: the game fills a landscape window fine (checked at 1366x768). Funnel so far (tiny n): desktop web players move and kill, then leave ~10-15 s in.
+
+## Dec 5
+- iPhone 1.0.1 (build 22) submitted for App Review 11:01 AM (Waiting for Review, auto-release on approval, all users at once). Created via the version menu's "+" next to iOS App in the built-in browser (ASC is signed in there, not in Chrome).
+- Stripe signed in (built-in browser): $0, no payments, no account warnings.
+- **Brian dropped itch.io (Dec 5), like Newgrounds: don't revisit or suggest it.** Portal builds stay in the repo for CrazyGames only.
