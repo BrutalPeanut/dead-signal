@@ -18,7 +18,7 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 ## Done tonight
 - Review fixes, auto-equip, no-scroll level-up, Gifts rail, rotate prompt, keyboard hints (PR 107)
 - Leaner courier 2D/3D (PR 109); QA fixes: two-device cloud-save safety, retreat screen, evolution wording, keyboard access (PR 110)
-- iOS: 3 in-app products created in App Store Connect with prices ($2.99 / $4.99 / $7.99), availability, US display names, review screenshot (marketing/ios/iap-shop.jpg)
+- iOS: 3 in-app products created in App Store Connect with prices ($2.99 / $4.99 / $3.99 (Skip Ads cut from $7.99 on Dec 8)), availability, US display names, review screenshot (marketing/ios/iap-shop.jpg)
 - iOS AdMob app + rewarded unit, ids wired (PR 112)
 - Play: 3 one-time products live; Brian's Core testers list are license testers (free test buys)
 
