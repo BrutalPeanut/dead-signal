@@ -42,7 +42,7 @@ export const PRODUCTS: Record<ProductId, Product> = {
   adfree: {
     id: 'adfree',
     name: 'Skip Ads',
-    cents: 799,
+    cents: 399,
     blurb: 'Every ad reward, instantly. Forever.',
     lines: ['No ad to watch for revives, doubles, keys, rerolls and more', 'Same rewards, zero waiting', 'Applies on every device with your cloud save'],
   },

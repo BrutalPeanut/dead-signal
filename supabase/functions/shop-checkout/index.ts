@@ -16,7 +16,7 @@ const GAME_LIMITED = 'txcd_10201001';
 const PRODUCTS: Record<string, { name: string; desc: string; amount: number; once: 'ever' | 'season'; tax: string }> = {
   starter: { name: 'Starter Pack', desc: 'Epic gun mod, 10 crate keys, 3,000 gold and 100 scrap. One per player.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
   pass: { name: 'Signal Pass+', desc: 'Unlocks the premium reward track for the current season.', amount: 499, once: 'season', tax: GAME_LIMITED },
-  adfree: { name: 'Skip Ads', desc: 'Every ad reward in Final Transmission, instantly, without watching the ad. Forever.', amount: 799, once: 'ever', tax: GAME_PERMANENT },
+  adfree: { name: 'Skip Ads', desc: 'Every ad reward in Final Transmission, instantly, without watching the ad. Forever.', amount: 399, once: 'ever', tax: GAME_PERMANENT },
 };
 // pinned so an account-level API upgrade can't change request/response shapes under us
 const STRIPE_VERSION = '2026-04-22.dahlia';
