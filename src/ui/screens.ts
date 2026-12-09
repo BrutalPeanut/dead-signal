@@ -30,7 +30,9 @@ export function deathTip(src?: string, boss?: string): [string, string] | null {
   };
   return T[src] ?? ['the horde', 'Move in big loops so the horde trails behind you in one clump.'];
 }
-import { coin, controlsPicker, fmtNum, fmtTime, h } from './dom';
+import { NATIVE } from '../native';
+import { feedbackHref, rateUrl, shareGame } from '../support';
+import { coin, controlsPicker, docLink, fmtNum, fmtTime, h, toast } from './dom';
 import { nativePrivacyOptions, showNativePrivacyOptions } from '../native';
 
 export function resultsModal(
@@ -294,7 +296,14 @@ export function settingsModal(
         : null,
       controlsPicker(s.controls ?? 'drag', onControls),
       h('div', { style: { textAlign: 'center' } }, reset),
-      h('div.help', `Final Transmission · v${__APP_VERSION__.replace(/\.0$/, '')} · ${cloud ? 'progress backs up to the cloud' : 'progress is saved on this device'}`, ' · ', h('a', { href: './guide.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Guide'), ' · ', h('a', { href: './about.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'About'), ' · ', h('a', { href: './privacy.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Privacy'), ' · ', h('a', { href: './legal.html', target: '_blank', rel: 'noopener', style: { color: 'inherit' } }, 'Terms')),
+      h(
+        'div',
+        { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
+        h('a.btn.small.ghost', { href: rateUrl(NATIVE, navigator.userAgent), target: '_blank', rel: 'noopener', style: { flex: '1', textAlign: 'center', textDecoration: 'none' } }, '★ Rate'),
+        h('button.btn.small.ghost', { style: { flex: '1' }, onclick: async () => { const r = await shareGame(); if (r === 'copied') toast('Link copied. Paste it to a friend', '#43ffa4'); else if (r === 'failed') toast('Couldn’t share from here', '#8d97ab'); } }, 'Share'),
+        h('a.btn.small.ghost', { href: feedbackHref(__APP_VERSION__.replace(/\.0$/, '')), style: { flex: '1', textAlign: 'center', textDecoration: 'none' } }, 'Feedback'),
+      ),
+      h('div.help', `Final Transmission · v${__APP_VERSION__.replace(/\.0$/, '')} · ${cloud ? 'progress backs up to the cloud' : 'progress is saved on this device'}`, ' · ', docLink('./guide.html', 'Guide', { color: 'inherit' }), ' · ', docLink('./about.html', 'About', { color: 'inherit' }), ' · ', docLink('./privacy.html', 'Privacy', { color: 'inherit' }), ' · ', docLink('./legal.html', 'Terms', { color: 'inherit' })),
       h('button.btn', { style: { width: '100%', marginTop: '12px' }, onclick: onClose }, 'Done'),
     ),
   );

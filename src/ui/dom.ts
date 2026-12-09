@@ -1,3 +1,5 @@
+import { NATIVE } from '../native';
+
 type Child = Node | string | number | null | undefined | false;
 type Attrs = Record<string, any>;
 
@@ -118,3 +120,33 @@ export const touchFirst = () => typeof matchMedia !== 'undefined' && matchMedia(
 /** How to move, in words that fit the player's device and control setting. */
 export const moveHint = (controls: 'drag' | 'left' | 'right') =>
   controls !== 'drag' ? `Use the pad in the bottom ${controls} corner to move` : touchFirst() ? 'Drag anywhere to move' : 'Move with WASD or arrow keys, or drag with the mouse';
+
+/** Close any open Terms / Privacy / Guide sheet. True if one was open. */
+export function closeDoc(): boolean {
+  const el = document.querySelector('.modal.doc');
+  el?.remove();
+  return !!el;
+}
+
+/**
+ * Terms, Privacy, Guide, About. On the site they open in a new tab. In the store apps a link inside the
+ * game's WebView would replace the game (Back then reloads it), so the page opens in a sheet on top of
+ * the game instead, and closing it leaves the game exactly as it was.
+ */
+export function openDoc(href: string, title: string) {
+  closeDoc();
+  const close = () => el.remove();
+  const frame = h('iframe', { src: href, title, style: { flex: '1', width: '100%', border: '0', borderRadius: '10px', background: '#0b0f1a' } });
+  const el = h(
+    'div.modal.doc',
+    { onclick: close },
+    h('div.sheet', { onclick: (e: Event) => e.stopPropagation(), style: { display: 'flex', flexDirection: 'column', height: '82vh', maxHeight: '82vh' } }, h('h2', { style: { fontSize: '20px' } }, title), frame, h('button.btn', { style: { width: '100%', marginTop: '10px' }, onclick: close }, 'Close')),
+  );
+  (document.querySelector('.modal')?.parentElement ?? document.body).append(el);
+}
+
+export function docLink(href: string, label: string, style: Record<string, string> = {}): HTMLElement {
+  const a = h('a', { href, target: '_blank', rel: 'noopener', style }, label);
+  if (NATIVE) a.addEventListener('click', (e) => (e.preventDefault(), openDoc(href, label)));
+  return a;
+}

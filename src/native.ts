@@ -245,3 +245,19 @@ export function nativeBackedStorage(base: Storage): Storage {
     },
   };
 }
+
+/**
+ * Android Back button. `handle` returns true when it dealt with the press; otherwise the app leaves.
+ * (Without a listener Capacitor would navigate the WebView, which reloads the game.)
+ */
+export async function onNativeBack(handle: () => boolean): Promise<void> {
+  if (NATIVE !== 'android') return;
+  try {
+    const { App } = await import('@capacitor/app');
+    await App.addListener('backButton', () => {
+      if (!handle()) void App.exitApp();
+    });
+  } catch {
+    /* plugin unavailable: the system default applies */
+  }
+}
