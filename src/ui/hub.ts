@@ -27,7 +27,7 @@ import { ENDLESS_BOARD, dailyBoard, getBoard, newCrewCode, reportName, validCrew
 import { gearIcon, skillIcon } from '../render/icons';
 import { BOSSES, GUN_IDS, WEAPONS, gunUnlock, isGun, runLengthFor, starTimes } from '../sim/data';
 import { CHAPTER_COUNT, getChapter } from '../sim/chapters';
-import { coin, fmtNum, fmtTime, h, haptic, toast } from './dom';
+import { coin, docLink, fmtNum, fmtTime, h, haptic, toast } from './dom';
 import { HomeScene } from './homeScene';
 import { lobbyCtx, showSkillInfo } from './hud';
 import { icon } from './svgicons';
@@ -577,7 +577,7 @@ export class Hub {
       h(
         'div.help.shop-foot',
         NATIVE ? `Paid through ${STORE_NAME}. Items arrive right away. ` : 'Secure checkout by Stripe. Items arrive in the game as soon as you return. ',
-        h('a', { href: './legal.html', target: '_blank', rel: 'noopener' }, 'Terms & refunds'),
+        docLink('./legal.html', 'Terms & refunds'),
         // App Store / Play: an explicit restore for one-time purchases (Starter Pack, Skip Ads), on top
         // of the automatic check on every launch
         NATIVE ? h('div', { style: { marginTop: '10px' } }, h('button.btn.small.shop-restore', { onclick: () => void this.onRestore() }, 'Restore purchases')) : null,
@@ -737,7 +737,7 @@ export class Hub {
         ? h('button.btn.ghost', { style: { width: '100%', marginTop: '6px' }, onclick: () => (this.p.unblockAll(), toast('Unblocked everyone', '#43ffa4'), this.leaderboard(mode)) }, `Unblock ${o.blocked!.length} blocked player${o.blocked!.length === 1 ? '' : 's'}`)
         : h('span'),
       h('button.btn.ghost', { style: { width: '100%', marginTop: '6px' }, onclick: () => this.closeModal() }, 'Not now'),
-      h('div.help.lb-terms', 'By joining you agree to the ', h('a', { href: './legal.html#boards', target: '_blank', rel: 'noopener' }, 'Terms'), ': no offensive or hateful names. Offensive names get removed and their players blocked.'),
+      h('div.help.lb-terms', 'By joining you agree to the ', docLink('./legal.html#boards', 'Terms'), ': no offensive or hateful names. Offensive names get removed and their players blocked.'),
     );
     setTimeout(() => name.focus(), 50);
   }

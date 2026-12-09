@@ -150,3 +150,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - iPhone 1.0.1 (build 22) submitted for App Review 11:01 AM (Waiting for Review, auto-release on approval, all users at once). Created via the version menu's "+" next to iOS App in the built-in browser (ASC is signed in there, not in Chrome).
 - Stripe signed in (built-in browser): $0, no payments, no account warnings.
 - **Brian dropped itch.io (Dec 5), like Newgrounds: don't revisit or suggest it.** Portal builds stay in the repo for CrazyGames only.
+
+## Dec 9: Testers Community feedback report + ASO report
+- Code (PR feedback-fixes-dec9): Android Back (src/backbutton.ts, App.onBack in main.ts, Capacitor App backButton listener in native.ts): pauses a run, Back on the pause menu resumes, choice screens ignore it, lobby closes the open sheet, then returns to Deploy, then leaves the app. Terms/Privacy/Guide/About now open in an in-game sheet in the store apps (docLink/openDoc in ui/dom.ts) so the WebView never navigates away (Back used to reload the game); the site keeps new-tab links. Settings has Rate / Share / Feedback (src/support.ts, same UI on every edition; Rate = Play page in the Android app, App Store review page in the iPhone app, ./android.html for Android web players, App Store elsewhere; Share = Web Share or copies deadsignal.info/?utm_source=share; Feedback = mailto with only the version). tests/backbutton.test.ts.
+- Not done: multilingual UI (large: no translation layer yet), native in-app review prompt (needs a plugin; Rate button covers it for now).
+- Play listing text: see the Play Console store listing (short description + description rewritten Dec 9).

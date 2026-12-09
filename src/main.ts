@@ -27,7 +27,7 @@ import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
 import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
-import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, playBuy, playOwned, playPrices } from './native';
+import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, onNativeBack, playBuy, playOwned, playPrices } from './native';
 import { seasonOf } from './meta/pass';
 import { FOUNDER_PACK, founderStep } from './meta/founder';
 import { claimPurchases, shopStatus, startCheckout } from './net/shop';
@@ -37,6 +37,8 @@ import { Stats, browserSaysNo } from './net/stats';
 import { PORTAL, initPortal, portal } from './portal';
 import { framedByOtherSite, showFramedNotice } from './framing';
 import { tooSlowFor3d, earlyTooSlowFor3d, EARLY_PROBE_MS } from './perf';
+import { backAction } from './backbutton';
+import { closeDoc } from './ui/dom';
 import { ftueEnd, ftueReached } from './ftue';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
 import { androidBetaModal, installModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
@@ -246,6 +248,7 @@ class App {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.mode === 'run') this.paused ? this.resume() : this.pause();
     });
+    void onNativeBack(() => this.onBack());
 
     const pt = playtestSector();
     const recovered = pt === null && this.recoverRun();
@@ -642,6 +645,35 @@ class App {
     audio.intensity = 0.2;
     setTimeout(() => this.mode === 'hub' && this.hub.maybeCalendar(), 500);
     if (!this.queueAndroidBeta() && !(goNext && this.queueStarterOffer())) this.queueInstall();
+  }
+
+  /** Android Back: returns false when the app should close. */
+  private onBack(): boolean {
+    const act = backAction({ mode: this.mode === 'run' ? 'run' : 'hub', modalFor: this.modalFor, modalOpen: !!this.ui.querySelector('.modal'), docOpen: !!document.querySelector('.modal.doc'), hubTab: this.hub.tab });
+    switch (act) {
+      case 'closeDoc':
+        closeDoc();
+        return true;
+      case 'pause':
+        this.pause();
+        return true;
+      case 'resume':
+        this.resume();
+        return true;
+      case 'closeModal': {
+        const top = [...this.ui.querySelectorAll<HTMLElement>('.modal')].pop();
+        top?.click(); // sheets close on a backdrop tap
+        return true;
+      }
+      case 'tabHome':
+        this.hub.tab = 'deploy';
+        this.hub.refresh();
+        return true;
+      case 'exit':
+        return false;
+      default:
+        return true;
+    }
   }
 
   pause() {
