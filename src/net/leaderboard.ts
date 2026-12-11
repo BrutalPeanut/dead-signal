@@ -70,7 +70,7 @@ export async function getBoard(board: string, crew: string, player: string, limi
   return rpc<BoardRow[]>('get_board', { p_board: board, p_crew: crew || null, p_player: player, p_limit: limit });
 }
 
-/** Report a call sign. 3 reports from different players hide it from everyone. */
+/** Report a call sign. 5 reports from different players hide it from everyone (reporters need a score older than an hour). */
 export async function reportName(player: string, tag: string, board: string): Promise<boolean> {
   return (await rpc<boolean>('report_name', { p_player: player, p_tag: tag, p_board: board })) === true;
 }
