@@ -59,9 +59,14 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           VERSION_CODE: ${{ github.run_number }}
       - name: Name the bundle
+        # ADS is "live" or "testads". (Don't write `inputs.ads_live && '' || '-testads'`:
+        # '' is falsy in Actions expressions, so that always said -testads, even for live builds.)
         run: |
           v=$(node -p "require('./package.json').version")
-          mv android/app/build/outputs/bundle/release/app-release.aab "dead-signal-$v-${{ github.run_number }}${{ inputs.ads_live && '' || '-testads' }}.aab"
+          echo "ADS=$ADS" >> "$GITHUB_ENV"
+          mv android/app/build/outputs/bundle/release/app-release.aab "dead-signal-$v-${{ github.run_number }}-$ADS.aab"
+        env:
+          ADS: ${{ inputs.ads_live && 'live' || 'testads' }}
       - uses: actions/upload-artifact@v4
         with:
           name: dead-signal-aab
@@ -73,7 +78,7 @@ jobs:
         if: env.ANDROID_KEYSTORE_PATH != ''
         run: |
           f=$(ls dead-signal-*.aab)
-          mkdir -p /tmp/out && cp "$f" /tmp/out/ && cp "$f" /tmp/out/latest${{ inputs.ads_live && '' || '-testads' }}.aab
+          mkdir -p /tmp/out && cp "$f" /tmp/out/ && cp "$f" "/tmp/out/latest-$ADS.aab"
           cd /tmp/out
           git init -q -b android-builds
           git config user.name "github-actions[bot]"
