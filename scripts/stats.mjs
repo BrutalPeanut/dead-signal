@@ -39,6 +39,8 @@ const SECTIONS = [
     'Runs started vs finished (unfinished = tab closed mid-run)',
     `select sector, starts, ends, retreats, round(100.0 * greatest(starts - ends, 0) / nullif(starts, 0)) as unfinished_pct from stats.run_quits`,
   ],
+  ['Ad length (seconds on screen; over 30 s = candidates to block in AdMob)', `select * from stats.ad_length`],
+  ['Ads over 30 s, newest first', `select * from stats.long_ads limit 20`],
   ['Where players left from', `select * from stats.exits`],
   ['Playtime', `select * from stats.playtime where day > current_date - $1::int`, true],
   ['Feature use (share of all players)', `select * from stats.features`],
