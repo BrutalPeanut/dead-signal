@@ -40,6 +40,8 @@ export interface AdProvider {
   isReady(p: Placement): boolean;
   /** Resolves true only if the ad was watched to the reward point. */
   showRewarded(p: Placement): Promise<boolean>;
+  /** Seconds the last ad was on screen, when the provider can tell (else the wall time is used). */
+  shownSecs?: number;
 }
 
 /** Sample ad: a 15-second fictional game trailer with a countdown and a close button. */
@@ -264,11 +266,23 @@ class CrazyAds implements AdProvider {
 /** Google Play app: AdMob rewarded ads through the Capacitor plugin (see src/native.ts). */
 class NativeAds implements AdProvider {
   readonly name = 'admob';
+  shownSecs = 0;
   isReady() {
     return true;
   }
   async showRewarded(): Promise<boolean> {
-    const r = await showNativeRewarded(() => adAudio.mute(), () => adAudio.unmute());
+    let t0 = 0;
+    this.shownSecs = 0;
+    const r = await showNativeRewarded(
+      () => {
+        t0 = Date.now();
+        adAudio.mute();
+      },
+      () => {
+        if (t0) this.shownSecs = (Date.now() - t0) / 1000;
+        adAudio.unmute();
+      },
+    );
     if (r === 'unfilled') {
       toast('No ad available right now. Try again in a bit', '#8d97ab');
       return false;
@@ -322,7 +336,7 @@ export const adSkip = { on: () => false };
 export const adWord = () => (adSkip.on() || provider.name === 'free' ? 'Free' : 'Watch ad');
 
 /** Listeners told about every rewarded ad (the stats module counts starts and completions). */
-export const adListeners: ((p: Placement, ok: boolean) => void)[] = [];
+export const adListeners: ((p: Placement, ok: boolean, secs: number, provider: string) => void)[] = [];
 const provider = pick();
 export const ads: AdProvider = {
   name: provider.name,
@@ -330,8 +344,12 @@ export const ads: AdProvider = {
   showRewarded: async (p) => {
     // Skip Ads owners and the ad-free website: reward without an ad (and no ad stats)
     if (adSkip.on() || provider.name === 'free') return true;
+    provider.shownSecs = undefined;
+    const t0 = Date.now();
     const ok = await provider.showRewarded(p);
-    for (const l of adListeners) l(p, ok);
+    // how long the player sat in the ad (0 when none was shown): lets stats.ad_length spot long ones
+    const secs = Math.round(provider.shownSecs ?? (Date.now() - t0) / 1000);
+    for (const l of adListeners) l(p, ok, secs, provider.name);
     return ok;
   },
 };
