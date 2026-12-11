@@ -30,7 +30,7 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 5. Recruit 12+ Android testers for 14 days (group link above)
 
 ## Open ideas / next work
-- Sector 12 is the balance wall (bots: 8-19 losses there across seeds). Consider easing it slightly (needs Brian's OK).
+- Campaign difficulty walls (Sector 12 in older bot runs, Sectors 15 and 18 on Dec 11): Brian decided Dec 11 to leave them as they are. Don't suggest easing them again unless he asks.
 - Server-side compare-and-swap for cloud saves would close the last simultaneous-backup gap (DB migration).
 - iOS: one permanent distribution cert (stops the "certificate revoked" email each build) — needs Brian to paste a .p12 secret.
 - Google Play service account → one-click Android uploads without the browser.
@@ -183,7 +183,7 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - After production access: create the production release with build 12 (+ release notes), roll out, then AdMob → Apps → Android app → Add store (link to the Play listing), which ends limited ad serving.
 
 ## Dec 11: playtest polish (web, live; native apps get it with their next build)
-- Played Sector 1 by hand on the live site at phone (500x900, 500x640) and PC (1366x768) sizes; reran the campaign and ascension bots (no balance change: same S15/S18 walls as before).
+- Played Sector 1 by hand on the live site at phone (500x900, 500x640) and PC (1366x768) sizes; reran the campaign and ascension bots (no balance change: same S15/S18 walls as before; Brian chose to keep them).
 - Level-up evolution line now lives in `pairingHint` (src/sim/offers.ts, tests/pairing.test.ts). It no longer says "you don't have it yet" when the partner gun can't be picked up this run (attack slots full or gun not in this sector's kit), warns when support slots are full, and says "next chest evolves it" on the card that takes a paired weapon to max.
 - Results: after "Double rewards" the gold and scrap chips show the doubled amounts (they stayed at the original numbers) and the button names the scrap too.
 - PC: number keys 1-3 pick a level-up card (ignored for 0.3 s after it opens, while a stats sheet is open, and for held keys).
