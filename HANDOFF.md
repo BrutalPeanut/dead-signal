@@ -174,3 +174,10 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - `submit_score` returns 0 (dropped, no rank) for scores above 10,000 + 5,000/s of run time, daily scores above 400,000, and daily boards older than 7 days or more than 2 days ahead. Raise the 400,000 cap if real daily scores ever get near it (best so far 132,100).
 - Reports: reporter needs a score row older than an hour; 5 reports (was 3) hide a name; `stats.reports.hidden` matches.
 - Not fixed (Brian's call): a shared sync code also exposes the player id, which `shop_claim` trusts.
+
+## Dec 11: Android production build ready
+- **Build 12 = the Play production bundle**: `dead-signal-1.0.1-12-live.aab` (versionCode 12, 1.0.1, live AdMob ads), android.yml run 12, on the android-builds branch (also `latest-live.aab`). Checked inside the bundle: live rewarded unit id, same JS as a local `ADMOB_LIVE=1` build. Never put a `-live` bundle on the closed track (testers would see real ads).
+- android.yml naming bug fixed (PR 171): `inputs.ads_live && '' || '-testads'` always said `-testads` because `''` is falsy, so run 11 (live ads) was mislabelled `-testads`. Bundles are now `...-live.aab` / `...-testads.aab`, latest copy `latest-live.aab` / `latest-testads.aab`. Ignore run 11.
+- Play dashboard (Dec 11, Brian's Chrome, Play Console is `/u/0` there): 12 testers opted in for 9 days continuously; 14 needed, so Apply for production opens ~Dec 16. Exactly 12, so one tester leaving stops the clock. App content: no declarations need attention. Default store listing is Live with Draft changes (Dec 9/11 text); the draft goes out with the next release.
+- Production access answers drafted for Brian (they're his declarations; he submits them) in the project's shared folder, not in this public repo.
+- After production access: create the production release with build 12 (+ release notes), roll out, then AdMob → Apps → Android app → Add store (link to the Play listing), which ends limited ad serving.
