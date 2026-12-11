@@ -47,11 +47,9 @@ export function resultsModal(
 ) {
   const title = rw.mode === 'endless' ? (rw.newBest ? 'NEW RECORD' : resultTitle(r)) : rw.mode === 'daily' ? (r.won ? 'CHALLENGE CLEARED' : 'CHALLENGE OVER') : r.won ? 'SECTOR CLEARED' : resultTitle(r);
   const color = r.won || (rw.mode === 'endless' && rw.newBest) ? '#43ffa4' : '#ff3b5c';
-  const rewards: HTMLElement[] = [
-    h('div.reward', coin('gold'), `+${fmtNum(rw.gold)}`),
-    h('div.reward', coin('xp'), `+${fmtNum(rw.xp)} XP`),
-    h('div.reward', coin('scrap'), `+${rw.scrap}`),
-  ];
+  const goldChip = h('div.reward', coin('gold'), `+${fmtNum(rw.gold)}`);
+  const scrapChip = h('div.reward', coin('scrap'), `+${rw.scrap}`);
+  const rewards: HTMLElement[] = [goldChip, h('div.reward', coin('xp'), `+${fmtNum(rw.xp)} XP`), scrapChip];
   if (rw.keys) rewards.push(h('div.reward', coin('key'), `+${rw.keys}`));
   for (const it of rw.items) {
     const d = GEAR[it.def];
@@ -137,7 +135,10 @@ export function resultsModal(
             onDoubleAd().then((ok) => {
               if (!ok) return;
               btn.disabled = true;
-              btn.replaceChildren(`✓ Rewards doubled: +${fmtNum(rw.gold * 2)} gold`);
+              // the chips above show the doubled totals too, so the numbers match what landed
+              goldChip.replaceChildren(coin('gold'), `+${fmtNum(rw.gold * 2)}`);
+              scrapChip.replaceChildren(coin('scrap'), `+${rw.scrap * 2}`);
+              btn.replaceChildren(`✓ Rewards doubled: +${fmtNum(rw.gold * 2)} gold${rw.scrap ? `, +${rw.scrap * 2} scrap` : ''}`);
             });
           return h('div', { style: { textAlign: 'center' } }, btn);
         })()
