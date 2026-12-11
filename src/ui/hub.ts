@@ -1449,7 +1449,7 @@ export class Hub {
     const d = p.data;
     const relay = p.relayPending();
     const rates = p.relayRates();
-    const featured = this.shopOn ? offers(p, adsOn()).filter((o) => !o.owned && (!NATIVE || priceOverride[o.product.id]))[0] : undefined;
+    const featured = this.shopOn ? offers(p, adsOn()).filter((o) => !o.owned && o.product.id !== 'supply' && (!NATIVE || priceOverride[o.product.id]))[0] : undefined;
     return h(
       'div',
       featured

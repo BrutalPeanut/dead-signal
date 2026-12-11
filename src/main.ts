@@ -463,7 +463,7 @@ class App {
     for (const g of got) {
       this.stats.feature(`bought:${g.product}`);
       audio.pickup('chest');
-      toast(`${PRODUCTS[g.product].name} unlocked · thank you!`, '#43e08a');
+      toast(`${PRODUCTS[g.product].name} ${g.product === 'supply' ? 'delivered' : 'unlocked'} · thank you!`, '#43e08a');
       if (g.item && this.mode === 'hub') this.hub.revealItem(g.item);
     }
     if (got.length) this.hub.refresh();

@@ -8,11 +8,13 @@ import { seasonOf } from './pass';
  * Web shop (Stripe Checkout). The server (supabase/functions/shop-checkout) decides prices; these
  * are the labels the game shows, kept equal by tests/shop.test.ts.
  *
+ *  - recruit: $0.99 one-off bundle (a Rare mod and a little of everything), once per player.
  *  - starter: one-off bundle, once per player.
+ *  - supply:  $0.99 crate of keys, gold and scrap. Can be bought again and again.
  *  - pass:    Signal Pass+ for the season it was bought in.
  *  - adfree:  every rewarded ad pays out instantly without the ad. Only sold while ads exist.
  */
-export type ProductId = 'starter' | 'pass' | 'adfree';
+export type ProductId = 'recruit' | 'starter' | 'supply' | 'pass' | 'adfree';
 
 export interface Product {
   id: ProductId;
@@ -24,7 +26,24 @@ export interface Product {
 
 export const STARTER = { gold: 3000, scrap: 100, keys: 10, rarity: 3 } as const;
 
+export const RECRUIT = { gold: 1000, scrap: 40, keys: 5, rarity: 2 } as const;
+export const SUPPLY = { gold: 600, scrap: 30, keys: 3 } as const;
+
 export const PRODUCTS: Record<ProductId, Product> = {
+  recruit: {
+    id: 'recruit',
+    name: 'Recruit Pack',
+    cents: 99,
+    blurb: 'A first upgrade for less than a dollar. One per player.',
+    lines: ['Rare Gun Mod', `${RECRUIT.keys} crate keys`, `${RECRUIT.gold.toLocaleString('en-US')} gold`, `${RECRUIT.scrap} scrap`],
+  },
+  supply: {
+    id: 'supply',
+    name: 'Supply Crate',
+    cents: 99,
+    blurb: 'Keys and resources whenever you want more. Buy as many as you like.',
+    lines: [`${SUPPLY.keys} crate keys`, `${SUPPLY.gold.toLocaleString('en-US')} gold`, `${SUPPLY.scrap} scrap`],
+  },
   starter: {
     id: 'starter',
     name: 'Starter Pack',
@@ -88,6 +107,19 @@ export function applyPurchases(p: Profile, rows: PurchaseRow[], now = new Date()
         p.unlockPremiumPass();
         out.push({ product: 'pass' });
       }
+    } else if (r.product === 'recruit') {
+      if (r.fresh && isNew && !shop.recruit) {
+        shop.recruit = true;
+        out.push({ product: 'recruit', item: grantMod(p, RECRUIT) });
+      } else if (!r.fresh) shop.recruit = true;
+    } else if (r.product === 'supply') {
+      // repeatable: every new paid row pays once (the ids in `got` stop a row paying twice)
+      if (r.fresh && isNew) {
+        p.data.gold += SUPPLY.gold;
+        p.data.scrap += SUPPLY.scrap;
+        p.data.keys += SUPPLY.keys;
+        out.push({ product: 'supply' });
+      }
     } else if (r.product === 'starter') {
       if (r.fresh && isNew && !shop.starter) {
         shop.starter = true;
@@ -102,13 +134,18 @@ export function applyPurchases(p: Profile, rows: PurchaseRow[], now = new Date()
 }
 
 function grantStarter(p: Profile): GearItem {
+  return grantMod(p, STARTER);
+}
+
+/** A bundle's gold, scrap and keys plus one gun mod of the given rarity (worn if it beats what you have). */
+function grantMod(p: Profile, b: { gold: number; scrap: number; keys: number; rarity: number }): GearItem {
   const d = p.data;
-  d.gold += STARTER.gold;
-  d.scrap += STARTER.scrap;
-  d.keys += STARTER.keys;
+  d.gold += b.gold;
+  d.scrap += b.scrap;
+  d.keys += b.keys;
   const mods = GEAR_IDS.filter((id) => GEAR[id].slot === 'weapon');
   const rng = new Rng(Date.now() ^ (d.uidSeq * 7919));
-  const it: GearItem = { uid: p.newUid(), def: rng.pick(mods), rarity: STARTER.rarity, level: 1 };
+  const it: GearItem = { uid: p.newUid(), def: rng.pick(mods), rarity: b.rarity, level: 1 };
   d.gear.push(it);
   // an Epic beats anything a new player has: put it on
   const cur = d.equipped.weapon ? p.item(d.equipped.weapon) : undefined;
@@ -120,8 +157,10 @@ function grantStarter(p: Profile): GearItem {
 export function offers(p: Profile, adsShown: boolean, now = new Date()): { product: Product; owned: boolean }[] {
   const shop = p.data.shop ?? {};
   const list: { product: Product; owned: boolean }[] = [
+    { product: PRODUCTS.recruit, owned: !!shop.recruit },
     { product: PRODUCTS.starter, owned: !!shop.starter },
     { product: PRODUCTS.pass, owned: p.pass(now).premium },
+    { product: PRODUCTS.supply, owned: false },
   ];
   if (adsShown || shop.adfree) list.push({ product: PRODUCTS.adfree, owned: !!shop.adfree });
   return list;

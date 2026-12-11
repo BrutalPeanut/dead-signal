@@ -135,7 +135,7 @@ export interface SaveData {
    * Web shop (meta/shop.ts). `got` = purchase ids already applied; `ids` = older player ids this
    * save has had (a cloud restore can swap the id), so their purchases still count. Unset = none.
    */
-  shop?: { starter?: boolean; adfree?: boolean; got?: string[]; ids?: string[] };
+  shop?: { starter?: boolean; recruit?: boolean; adfree?: boolean; got?: string[]; ids?: string[] };
 }
 
 export interface RunRewards {
@@ -220,6 +220,7 @@ function cleanShop(raw: unknown): SaveData['shop'] {
   const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(-50) : undefined);
   const out: NonNullable<SaveData['shop']> = {};
   if (r.starter === true) out.starter = true;
+  if (r.recruit === true) out.recruit = true;
   if (r.adfree === true) out.adfree = true;
   const got = strs(r.got);
   if (got?.length) out.got = got;
@@ -385,6 +386,7 @@ export class Profile {
     if (mine || (oldId && oldId !== d.online.id)) {
       const s = (d.shop ??= {});
       if (mine?.starter) s.starter = true;
+      if (mine?.recruit) s.recruit = true;
       if (mine?.adfree) s.adfree = true;
       s.got = [...new Set([...(s.got ?? []), ...(mine?.got ?? [])])].slice(-50);
       const ids = new Set([...(s.ids ?? []), ...(mine?.ids ?? [])]);
