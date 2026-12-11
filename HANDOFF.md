@@ -63,7 +63,7 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 
 ## Nov 21: App Review round 2 (Guideline 2.1 Information Needed)
 - Apple wants a physical-device screen recording + 6 answers in App Review Notes. Notes written (purpose, access, services: AdMob + Supabase, regions, no accounts/IAPs, UGC policy). Recording: Brian records on iPhone from build 17 TestFlight; upload via the version page's App Review "Attachment" (.mov/.mp4), then Update Review / resubmit.
-- Added leaderboard Report & block (Guideline 1.2 UGC): tap a name; `report_name` RPC; 3 reports hide a name (`get_board` filters, returns opaque `tag`); `stats.reports` view; device block list `online.blocked` (normalizeSave + tests/moderation.test.ts). Terms section `legal.html#boards`. **Check `stats.reports` within 24h of new reports** (promised to Apple).
+- Added leaderboard Report & block (Guideline 1.2 UGC): tap a name; `report_name` RPC; 5 reports hide a name (was 3 until Dec 11) (`get_board` filters, returns opaque `tag`); `stats.reports` view; device block list `online.blocked` (normalizeSave + tests/moderation.test.ts). Terms section `legal.html#boards`. **Check `stats.reports` within 24h of new reports** (promised to Apple).
 - Store release builds (`STORE_RELEASE` = native + live ads) skip the pre-launch "You're a Founder" toast.
 - Promo text rewritten (no "before launch"); description no longer mentions IAPs (none in 1.0.0). Version now uses build 17.
 - ITMS-90725 warning: from April 2027 builds need Xcode 27 / iOS 27 SDK. ios.yml picks the newest Xcode on the runner, so it should resolve itself; verify the first build after April 2027.
@@ -166,3 +166,11 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Play: Skip Ads now $2.99 (all regions); `recruit_pack` and `supply_crate` created and Active at $0.99 (174 regions). Store listing text (short + full) saved as a DRAFT in the default listing; it still needs to be published (Play showed Live + "Draft changes"; Publishing overview showed nothing to send, so check next to a release).
 - App Store Connect: iPhone 1.0.1 is Ready for Distribution (live). Skip Ads price change to $2.99 confirmed (effective immediately). `recruit_pack` / `supply_crate` NOT created yet: ASC needs a review screenshot upload (marketing/ios/iap-shop.jpg), which my browser can't do; Brian uploads it, or creates the products and I fill the rest. Supply Crate type = Consumable; Recruit Pack = Non-Consumable.
 - Play closed test: 12 testers opted in for 9 of the 14 required days (as of Dec 10). Production application opens ~Dec 15.
+
+## Dec 11: pre-launch database abuse limits (migration `20261211_abuse_limits.sql`)
+- Security check found no open tables, server-side prices, clean repo history. Fixed: storage flooding, fake scores, report abuse.
+- Per-connection rate limits via `private.rate_ok` (salted one-way hash of the IP, kept 2 h in `private.rate_hits`; privacy.html "Abuse protection"): save_push 30/min + 10 new codes/h, log_events 60/min + 3,000 events/h, submit_score 30/min, report_name 20/h. Over the limit returns null (game treats as offline and retries).
+- Saves capped at 64 KB (was 256 KB). Event data 1 KB in `log_events`.
+- `submit_score` returns 0 (dropped, no rank) for scores above 10,000 + 5,000/s of run time, daily scores above 400,000, and daily boards older than 7 days or more than 2 days ahead. Raise the 400,000 cap if real daily scores ever get near it (best so far 132,100).
+- Reports: reporter needs a score row older than an hour; 5 reports (was 3) hide a name; `stats.reports.hidden` matches.
+- Not fixed (Brian's call): a shared sync code also exposes the player id, which `shop_claim` trusts.
