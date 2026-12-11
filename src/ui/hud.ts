@@ -1,7 +1,7 @@
 import { adSkip, adWord } from '../ads/ads';
 import { BOSSES, RUN_LENGTH, starTimes, MAX_PASSIVE_SLOTS, MAX_SKILL_LEVEL, MAX_WEAPON_SLOTS, PASSIVES, WEAPONS } from '../sim/data';
 import { AD_REROLL_MAX, type Game } from '../sim/game';
-import { offerDesc, offerTitle } from '../sim/offers';
+import { offerDesc, offerTitle, pairingHint } from '../sim/offers';
 import type { Offer, PassiveState, WeaponState } from '../sim/types';
 import type { PassiveId, WeaponId, WeaponLevel } from '../sim/data';
 import { weaponStats, withPartner } from '../sim/weapons';
@@ -430,37 +430,8 @@ export function skillInfo(g: StatCtx, kind: 'weapon' | 'passive', id: string, to
  * holding its partner and the next chest evolves it. Shows exactly what this card pairs with.
  */
 function combo(g: Game, o: Offer) {
-  if (o.type === 'passive') {
-    // the Targeting Chip pairs with every primary gun: name the one you actually carry
-    const owned = g.weapons.find((x) => WEAPONS[x.id].partner === o.id && !x.evolved);
-    const wid = owned?.id ?? PASSIVES[o.id].partnerOf;
-    const wd = WEAPONS[wid];
-    const w = g.weapons.find((x) => x.id === wid);
-    let txt: string;
-    let cls = '';
-    if (w?.evolved) return null;
-    if (!w) txt = `Pairs with ${wd.name} (you don't have it yet) to evolve it into ${wd.evoName}`;
-    else if (w.level >= MAX_SKILL_LEVEL) {
-      txt = `Pairs with your maxed ${wd.name}: your next chest evolves it into ${wd.evoName}!`;
-      cls = '.hot';
-    } else {
-      txt = `Pairs with your ${wd.name} (Lv ${w.level}/${MAX_SKILL_LEVEL}). Max it while holding this to evolve it into ${wd.evoName}`;
-      cls = '.warm';
-    }
-    return h('div.combo' + cls, h('i', '🔗'), txt);
-  }
-  if (o.type === 'weapon') {
-    const wd = WEAPONS[o.id];
-    if (g.weapons.find((x) => x.id === o.id)?.evolved) return null;
-    const has = g.passives.some((p) => p.id === wd.partner);
-    const pname = PASSIVES[wd.partner].name;
-    return h(
-      'div.combo' + (has ? '.warm' : ''),
-      h('i', '🔗'),
-      has ? `You have its partner ${pname}. Max this to evolve it into ${wd.evoName}` : `Pairs with ${pname} (support): max this weapon while holding it to evolve into ${wd.evoName}`,
-    );
-  }
-  return null;
+  const hint = pairingHint(g, o);
+  return hint ? h('div.combo' + (hint.tone ? '.' + hint.tone : ''), h('i', '🔗'), hint.text) : null;
 }
 
 /** Category chip: which slot row this upgrade fills, and whether it takes a new slot. */
@@ -526,6 +497,20 @@ export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () 
       adBtn ?? h('button.btn.small', { onclick: onReroll, disabled: g.rerolls <= 0 }, `↻ Reroll (${g.rerolls})`),
     ),
   );
+  // PC: number keys 1-3 pick a card (the same as clicking it). Ignored while a stats sheet is open,
+  // for held keys, and for a moment after the screen opens so a key already down can't pick.
+  const opened = performance.now();
+  const onKey = (e: KeyboardEvent) => {
+    if (!el.isConnected) return window.removeEventListener('keydown', onKey);
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || performance.now() - opened < 300) return;
+    if (document.querySelector('.si-wrap')) return;
+    const n = Number(e.key);
+    const card = Number.isInteger(n) && n >= 1 ? (cards.children[n - 1] as HTMLElement | undefined) : undefined;
+    if (!card || card.tagName !== 'BUTTON') return;
+    e.preventDefault();
+    card.click();
+  };
+  window.addEventListener('keydown', onKey);
   fitNoScroll(el);
   return el;
 }

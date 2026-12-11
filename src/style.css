@@ -737,6 +737,13 @@ textarea {
   font-size: 13px;
 }
 
+/* Wide screens (PC browsers): keep each tab's content in one centred column like the lobby,
+   instead of rows stretched across a 1366px window with the gear doll floating in the middle. */
+.hub:not(.lobby) .hub-body > * {
+  max-width: 720px;
+  margin-inline: auto;
+}
+
 .hub-body {
   flex: 1;
   overflow-y: auto;
@@ -3773,6 +3780,9 @@ textarea {
   padding: 2px 2px 8px;
   scrollbar-width: none;
 }
+.roster::-webkit-scrollbar {
+  display: none;
+}
 
 .ch-card {
   position: relative;
@@ -5271,3 +5281,21 @@ body:has(.lobby-body) .toast {
 .lb-tip { font-size: 11px; opacity: 0.55; padding: 8px 0 2px; }
 .lb-terms { font-size: 11px; opacity: 0.7; margin-top: 10px; }
 .lb-terms a { color: inherit; }
+
+/* Scroll areas: a thin themed scrollbar on PC instead of the browser's chunky grey one
+   (phones draw their own overlay bars and ignore this). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 160, 190, 0.35) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 160, 190, 0.35);
+  border-radius: 3px;
+}

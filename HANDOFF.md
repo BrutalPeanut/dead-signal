@@ -181,3 +181,11 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Play dashboard (Dec 11, Brian's Chrome, Play Console is `/u/0` there): 12 testers opted in for 9 days continuously; 14 needed, so Apply for production opens ~Dec 16. Exactly 12, so one tester leaving stops the clock. App content: no declarations need attention. Default store listing is Live with Draft changes (Dec 9/11 text); the draft goes out with the next release.
 - Production access answers drafted for Brian (they're his declarations; he submits them) in the project's shared folder, not in this public repo.
 - After production access: create the production release with build 12 (+ release notes), roll out, then AdMob → Apps → Android app → Add store (link to the Play listing), which ends limited ad serving.
+
+## Dec 11: playtest polish (web, live; native apps get it with their next build)
+- Played Sector 1 by hand on the live site at phone (500x900, 500x640) and PC (1366x768) sizes; reran the campaign and ascension bots (no balance change: same S15/S18 walls as before).
+- Level-up evolution line now lives in `pairingHint` (src/sim/offers.ts, tests/pairing.test.ts). It no longer says "you don't have it yet" when the partner gun can't be picked up this run (attack slots full or gun not in this sector's kit), warns when support slots are full, and says "next chest evolves it" on the card that takes a paired weapon to max.
+- Results: after "Double rewards" the gold and scrap chips show the doubled amounts (they stayed at the original numbers) and the button names the scrap too.
+- PC: number keys 1-3 pick a level-up card (ignored for 0.3 s after it opens, while a stats sheet is open, and for held keys).
+- PC: thin themed scrollbars everywhere (was the browser's grey bar); Supply/Armory/Talents/Missions content is a centred 720px column on wide windows (the lobby was already 480px).
+- Rate limits: normal play stays far under them (stats flush every 20 s, saves debounced). Players sharing one IP (school wifi, phone carrier NAT) share the limits; the game retries quietly if one is hit.

@@ -8,6 +8,7 @@ import {
   WEAPONS,
 } from './data';
 import type { Rng } from './math';
+import type { LoadoutRules } from './data';
 import type { Offer, PassiveState, WeaponState } from './types';
 
 /**
@@ -109,4 +110,49 @@ export function offerDesc(o: Offer): string {
     case 'gold':
       return '+40 gold.';
   }
+}
+
+/** What the evolution line on a level-up card needs to know about the run. */
+export interface PairingCtx {
+  weapons: WeaponState[];
+  passives: PassiveState[];
+  loadout: LoadoutRules;
+}
+
+/**
+ * The evolution pairing spelled out for a level-up card: every weapon has one support item; max the
+ * weapon while holding its partner and the next chest evolves it. Says plainly when the pairing
+ * can't happen this run (attack or support slots full, or the gun isn't unlocked in this sector),
+ * so a card never promises an evolution the player can't reach. null = nothing to say.
+ */
+export function pairingHint(g: PairingCtx, o: Offer): { text: string; tone: '' | 'warm' | 'hot' } | null {
+  if (o.type === 'passive') {
+    // the Targeting Chip pairs with every primary gun: name the one you actually carry
+    const owned = g.weapons.find((x) => WEAPONS[x.id].partner === o.id && !x.evolved);
+    const wid = owned?.id ?? PASSIVES[o.id].partnerOf;
+    const wd = WEAPONS[wid];
+    const w = g.weapons.find((x) => x.id === wid);
+    if (w?.evolved) return null;
+    if (!w) {
+      const canGet = g.weapons.length < g.loadout.maxW && (!g.loadout.weapons || g.loadout.weapons.includes(wid));
+      return canGet
+        ? { text: `Pairs with ${wd.name} (you don't have it yet) to evolve it into ${wd.evoName}`, tone: '' }
+        : { text: `Pairs with ${wd.name}, which you can't pick up this run, so this just gives its bonus`, tone: '' };
+    }
+    if (w.level >= MAX_SKILL_LEVEL) return { text: `Pairs with your maxed ${wd.name}: your next chest evolves it into ${wd.evoName}!`, tone: 'hot' };
+    return { text: `Pairs with your ${wd.name} (Lv ${w.level}/${MAX_SKILL_LEVEL}). Max it while holding this to evolve it into ${wd.evoName}`, tone: 'warm' };
+  }
+  if (o.type === 'weapon') {
+    const wd = WEAPONS[o.id];
+    if (g.weapons.find((x) => x.id === o.id)?.evolved) return null;
+    const pname = PASSIVES[wd.partner].name;
+    if (g.passives.some((p) => p.id === wd.partner)) {
+      return o.level >= MAX_SKILL_LEVEL
+        ? { text: `Takes it to max with ${pname} held: your next chest evolves it into ${wd.evoName}!`, tone: 'hot' }
+        : { text: `You have its partner ${pname}. Max this to evolve it into ${wd.evoName}`, tone: 'warm' };
+    }
+    if (g.passives.length >= g.loadout.maxP) return { text: `Pairs with ${pname}, but your support slots are full, so it can't evolve this run`, tone: '' };
+    return { text: `Pairs with ${pname} (support): max this weapon while holding it to evolve into ${wd.evoName}`, tone: '' };
+  }
+  return null;
 }
