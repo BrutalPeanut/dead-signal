@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Profile, normalizeSave } from '../src/meta/profile';
-import { PRODUCTS, STARTER, applyPurchases, offers, type PurchaseRow } from '../src/meta/shop';
+import { PRODUCTS, RECRUIT, STARTER, SUPPLY, applyPurchases, offers, type PurchaseRow } from '../src/meta/shop';
 import { seasonOf } from '../src/meta/pass';
 
 class Mem {
@@ -96,5 +96,33 @@ describe('web shop', () => {
     expect(p.data.unlocked).toBe(9);
     expect(p.adFree()).toBe(true);
     expect(p.buyerIds()).toEqual([other.data.online.id, oldId]);
+  });
+
+  it('Recruit Pack pays once; Supply Crates pay once per purchase', () => {
+    const p = mk();
+    const g0 = p.data.gold, k0 = p.data.keys;
+    const got = applyPurchases(p, [row('cs_r', 'recruit')]);
+    expect(got.map((g) => g.product)).toEqual(['recruit']);
+    expect(got[0].item!.rarity).toBe(RECRUIT.rarity);
+    expect(p.data.gold).toBe(g0 + RECRUIT.gold);
+    expect(p.data.keys).toBe(k0 + RECRUIT.keys);
+    applyPurchases(p, [row('cs_r', 'recruit')]);
+    applyPurchases(p, [row('cs_r2', 'recruit')]); // a second Recruit row can't pay again
+    expect(p.data.gold).toBe(g0 + RECRUIT.gold);
+    // Supply Crates: each new row pays, the same row never twice, and a replayed old row (not fresh) pays nothing
+    applyPurchases(p, [row('cs_s1', 'supply')]);
+    applyPurchases(p, [row('cs_s1', 'supply')]);
+    applyPurchases(p, [row('cs_s2', 'supply')]);
+    applyPurchases(p, [row('cs_s3', 'supply', false)]);
+    expect(p.data.gold).toBe(g0 + RECRUIT.gold + 2 * SUPPLY.gold);
+    expect(p.data.keys).toBe(k0 + RECRUIT.keys + 2 * SUPPLY.keys);
+    expect(offers(p, false).find((o) => o.product.id === 'supply')!.owned).toBe(false); // can always buy another
+  });
+
+  it('keeps the Recruit Pack flag through a save round trip', () => {
+    const p = mk();
+    applyPurchases(p, [row('cs_r', 'recruit')]);
+    const back = normalizeSave(JSON.parse(JSON.stringify(p.data)));
+    expect(back!.shop?.recruit).toBe(true);
   });
 });

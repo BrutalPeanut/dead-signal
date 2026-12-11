@@ -13,7 +13,9 @@
 // code per product: video game content with permanent rights, or limited rights for the season pass.
 const GAME_PERMANENT = 'txcd_10201000';
 const GAME_LIMITED = 'txcd_10201001';
-const PRODUCTS: Record<string, { name: string; desc: string; amount: number; once: 'ever' | 'season'; tax: string }> = {
+const PRODUCTS: Record<string, { name: string; desc: string; amount: number; once: 'ever' | 'season' | 'many'; tax: string }> = {
+  recruit: { name: 'Recruit Pack', desc: 'Rare gun mod, 5 crate keys, 1,000 gold and 40 scrap. One per player.', amount: 99, once: 'ever', tax: GAME_PERMANENT },
+  supply: { name: 'Supply Crate', desc: '3 crate keys, 600 gold and 30 scrap. Buy as many as you like.', amount: 99, once: 'many', tax: GAME_PERMANENT },
   starter: { name: 'Starter Pack', desc: 'Epic gun mod, 10 crate keys, 3,000 gold and 100 scrap. One per player.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
   pass: { name: 'Signal Pass+', desc: 'Unlocks the premium reward track for the current season.', amount: 499, once: 'season', tax: GAME_LIMITED },
   adfree: { name: 'Skip Ads', desc: 'Every ad reward in Final Transmission, instantly, without watching the ad. Forever.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
@@ -62,13 +64,13 @@ Deno.serve(async (req) => {
   if (!product || !UUID.test(player)) return json({ error: 'bad_request' }, 400);
   const s = season();
 
-  // one Starter Pack / Skip Ads per player, one Pass+ per season
+  // one Starter / Recruit Pack / Skip Ads per player (Supply Crates can repeat), one Pass+ per season
   const sb = Deno.env.get('SUPABASE_URL')!;
   const sk = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
   let q = `${sb}/rest/v1/purchases?select=id&limit=1&refunded_at=is.null&livemode=eq.${live}&player_id=eq.${player}&product=eq.${body.product}`;
   if (product.once === 'season') q += `&season=eq.${s}`;
-  const owned = await fetch(q, { headers: { apikey: sk, Authorization: `Bearer ${sk}` } });
-  if (owned.ok && ((await owned.json()) as unknown[]).length) return json({ error: 'owned' }, 409);
+  const owned = product.once === 'many' ? null : await fetch(q, { headers: { apikey: sk, Authorization: `Bearer ${sk}` } });
+  if (owned?.ok && ((await owned.json()) as unknown[]).length) return json({ error: 'owned' }, 409);
 
   const back = origin && ORIGINS.some((r) => r.test(origin)) ? origin : 'https://deadsignal.info';
   const form = new URLSearchParams({
