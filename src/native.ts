@@ -261,3 +261,62 @@ export async function onNativeBack(handle: () => boolean): Promise<void> {
     /* plugin unavailable: the system default applies */
   }
 }
+
+// ------------------------------------------------------------------ store review + reminders
+
+/**
+ * Apple's / Google's own "rate this app" sheet. The OS decides whether it actually appears (Apple
+ * shows it at most 3 times a year, Google has its own quota), and the game never learns if the
+ * player rated, so callers just fire it at a good moment. Resolves false off the phone apps.
+ */
+export async function requestNativeReview(): Promise<boolean> {
+  if (!NATIVE) return false;
+  try {
+    const { InAppReview } = await import('@capacitor-community/in-app-review');
+    await InAppReview.requestReview();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type LocalNotifMod = typeof import('@capacitor/local-notifications');
+let notif: LocalNotifMod | null = null;
+async function notifications(): Promise<LocalNotifMod | null> {
+  if (!NATIVE) return null;
+  try {
+    notif ??= await import('@capacitor/local-notifications');
+    return notif;
+  } catch {
+    return null;
+  }
+}
+
+/** Can the app post reminders? `ask` shows the phone's permission prompt when it hasn't been answered. */
+export async function reminderPermission(ask: boolean): Promise<'granted' | 'denied' | 'unavailable'> {
+  const m = await notifications();
+  if (!m) return 'unavailable';
+  try {
+    let st = (await m.LocalNotifications.checkPermissions()).display;
+    if (st !== 'granted' && st !== 'denied' && ask) st = (await m.LocalNotifications.requestPermissions()).display;
+    return st === 'granted' ? 'granted' : 'denied';
+  } catch {
+    return 'unavailable';
+  }
+}
+
+/** Replace this game's pending reminders with `list` (an empty list just clears them). */
+export async function setNativeReminders(list: { id: number; at: number; title: string; body: string }[], ids: number[]): Promise<void> {
+  const m = await notifications();
+  if (!m) return;
+  try {
+    await m.LocalNotifications.cancel({ notifications: ids.map((id) => ({ id })) });
+    if (!list.length) return;
+    if ((await m.LocalNotifications.checkPermissions()).display !== 'granted') return;
+    await m.LocalNotifications.schedule({
+      notifications: list.map((r) => ({ id: r.id, title: r.title, body: r.body, schedule: { at: new Date(r.at), allowWhileIdle: false } })),
+    });
+  } catch {
+    /* notifications unavailable on this phone: the game works the same without them */
+  }
+}

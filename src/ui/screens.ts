@@ -180,6 +180,49 @@ export function androidBetaModal(onGo: () => void, onLater: () => void) {
 }
 
 /**
+ * Website version of the rating ask (the phone apps show the OS review sheet instead, with no
+ * question first). Shown after a win to players who keep coming back; rate-limited by the caller.
+ * Rate and Share sit side by side so nobody is steered by how they feel about the game.
+ */
+export function rateCardModal(onRate: () => void, onShare: () => void, onLater: () => void) {
+  return h(
+    'div.modal',
+    { onclick: onLater },
+    h(
+      'div.sheet',
+      { onclick: (e: Event) => e.stopPropagation(), style: { textAlign: 'center' } },
+      h('img', { src: './icon-192.png', alt: '', width: 72, height: 72, style: { borderRadius: '18px', boxShadow: '0 0 30px rgba(94,242,255,.35)' } }),
+      h('h2', { style: { fontSize: '22px', marginTop: '12px' } }, 'Nice run, courier'),
+      h('p', { style: { margin: '8px 0 14px', color: '#dfe6f2' } }, 'Final Transmission is a small indie game. A rating or a share with a friend helps other players find it.'),
+      h(
+        'div',
+        { style: { display: 'flex', gap: '8px' } },
+        h('button.btn.primary', { style: { flex: '1' }, onclick: onRate }, '★ Rate it'),
+        h('button.btn', { style: { flex: '1' }, onclick: onShare }, 'Share'),
+      ),
+      h('button.btn.small', { style: { width: '100%', marginTop: '10px' }, onclick: onLater }, 'Not now'),
+    ),
+  );
+}
+
+/** One-time opt-in for reminders (phone apps). Nothing is scheduled unless they say yes. */
+export function remindAskModal(onYes: () => void, onNo: () => void) {
+  return h(
+    'div.modal',
+    { onclick: onNo },
+    h(
+      'div.sheet',
+      { onclick: (e: Event) => e.stopPropagation(), style: { textAlign: 'center' } },
+      h('h2', { style: { fontSize: '22px' } }, 'Want a heads-up?'),
+      h('p', { style: { margin: '8px 0 6px', color: '#dfe6f2' } }, 'Get a ping when your Signal Relay is full and when new daily missions are up.'),
+      h('p', { style: { margin: '0 0 14px', fontSize: '13px', color: '#8d97ab' } }, 'At most one a day, never at night. Change it any time in Settings.'),
+      h('button.btn.primary.big', { style: { width: '100%' }, onclick: onYes }, 'Turn on reminders'),
+      h('button.btn.small', { style: { width: '100%', marginTop: '10px' }, onclick: onNo }, 'No thanks'),
+    ),
+  );
+}
+
+/**
  * The one-time Starter Pack, offered after a sector clear (never during a run): a gentle nudge for
  * players who are clearly enjoying the game. "Not now" is as big as it needs to be, and the caller
  * rate-limits it (a few times total, days apart).
@@ -255,6 +298,7 @@ export function settingsModal(
   graphics?: { on3d: boolean; toggle: () => void },
   cloud?: { status: string; open: () => void },
   stats?: { on: boolean; toggle: () => void },
+  reminders?: { on: boolean; native: boolean; toggle: () => Promise<boolean> },
 ) {
   const toggle = (label: string, key: 'sfx' | 'music' | 'haptics') => {
     const sw = h('span.sw' + (s[key] ? '.on' : ''));
@@ -290,6 +334,18 @@ export function settingsModal(
         ? (() => {
             const sw = h('span.sw' + (stats.on ? '.on' : ''));
             return h('button.toggle', { onclick: () => (stats.toggle(), sw.classList.toggle('on')) }, h('span', { style: { textAlign: 'left' } }, 'Share anonymous stats', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, 'Helps balance the game · no names, no ads tracking')), sw);
+          })()
+        : null,
+      reminders
+        ? (() => {
+            const sw = h('span.sw' + (reminders.on ? '.on' : ''));
+            const sub = reminders.native ? 'Relay full · new daily missions · never at night' : 'Works in the iPhone and Android apps';
+            return h(
+              'button.toggle',
+              { onclick: async () => sw.classList.toggle('on', await reminders.toggle()) },
+              h('span', { style: { textAlign: 'left' } }, 'Reminders', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, sub)),
+              sw,
+            );
           })()
         : null,
       nativePrivacyOptions()

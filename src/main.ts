@@ -9,7 +9,7 @@ import './style.css';
 import './theme.css';
 import { Audio, audio } from './audio';
 import { Input } from './input';
-import { KEY, Profile } from './meta/profile';
+import { KEY, Profile, RELAY_CAP_H } from './meta/profile';
 import { Renderer } from './render/renderer';
 import { Renderer3D } from './render3d/renderer3d';
 import { botChoose, botMove } from './sim/bot';
@@ -27,7 +27,9 @@ import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
 import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
-import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, onNativeBack, playBuy, playOwned, playPrices } from './native';
+import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, onNativeBack, playBuy, playOwned, playPrices, reminderPermission, requestNativeReview, setNativeReminders } from './native';
+import { RATE_KEY, REMIND_KEY, REMINDER_IDS, planReminders, rateGate, readRate, readRemind, remindAskGate, type RemindState } from './engage';
+import { rateUrl, shareGame } from './support';
 import { seasonOf } from './meta/pass';
 import { FOUNDER_PACK, founderStep } from './meta/founder';
 import { claimPurchases, shopStatus, startCheckout } from './net/shop';
@@ -41,7 +43,7 @@ import { backAction } from './backbutton';
 import { closeDoc } from './ui/dom';
 import { ftueEnd, ftueReached } from './ftue';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
-import { androidBetaModal, installModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
+import { androidBetaModal, installModal, rateCardModal, remindAskModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
 
 type Mode = 'hub' | 'run';
 
@@ -308,11 +310,13 @@ class App {
     onTurn();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        this.syncReminders(true);
         this.trackLeave();
         void this.sync.pushNow();
         void this.stats.flush(true);
       } else {
         this.activeFrom = performance.now();
+        this.syncReminders(false);
         // back on this tab/app: another device may have played on meanwhile
         void this.sync.startup(() => this.mode === 'hub');
       }
@@ -644,7 +648,11 @@ class App {
     audio.bossMode = false;
     audio.intensity = 0.2;
     setTimeout(() => this.mode === 'hub' && this.hub.maybeCalendar(), 500);
-    if (!this.queueAndroidBeta() && !(goNext && this.queueStarterOffer())) this.queueInstall();
+    // one ask per return to the lobby, at most: offers first, then the rating ask (wins only), then reminders
+    const won = this.lastWon;
+    this.lastWon = false;
+    if (this.queueAndroidBeta() || (goNext && this.queueStarterOffer()) || this.queueInstall()) return;
+    if (!this.queueRating(won)) this.queueRemindAsk();
   }
 
   /** Android Back: returns false when the app should close. */
@@ -757,6 +765,7 @@ class App {
               },
             }
           : undefined,
+        PORTAL ? undefined : { on: !!NATIVE && this.remind().on, native: !!NATIVE, toggle: () => this.setReminders(!this.remind().on) },
       ),
       'settings',
     );
@@ -892,10 +901,10 @@ class App {
    * After a win, offer to put the game on the home screen (only where the browser can do it in
    * one tap, and never more than twice, a week apart). Players who install come back far more.
    */
-  private queueInstall(tries = 0) {
+  private queueInstall(tries = 0): boolean {
     const d = this.profile.data;
     const ask = d.install ?? { asked: 0, n: 0 };
-    if (PORTAL || !this.installEvt || isStandalone() || ask.n >= 2 || Date.now() - ask.asked < 7 * 864e5 || d.stats.wins < 2) return;
+    if (PORTAL || !this.installEvt || isStandalone() || ask.n >= 2 || Date.now() - ask.asked < 7 * 864e5 || d.stats.wins < 2) return false;
     setTimeout(() => {
       if (this.mode !== 'hub' || !this.installEvt) return;
       if (this.modal || this.hub.busy) return tries < 30 && this.queueInstall(tries + 1);
@@ -920,6 +929,128 @@ class App {
         'install',
       );
     }, tries ? 1000 : 1600);
+    return true;
+  }
+
+  /** Last run was a win (set at the results screen, read once back in the lobby). */
+  private lastWon = false;
+
+  private store(key: string): string | null {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null; // private mode
+    }
+  }
+
+  private keep(key: string, v: unknown) {
+    try {
+      localStorage.setItem(key, JSON.stringify(v));
+    } catch {
+      /* private mode: the ask may come back once; harmless */
+    }
+  }
+
+  /**
+   * After a win, ask players who keep coming back for a store rating (rules in engage.ts). The
+   * phone apps open the OS review sheet directly; the website shows a small Rate / Share card.
+   * Remembered in localStorage (per device), not in the save.
+   */
+  private queueRating(won: boolean, tries = 0): boolean {
+    const d = this.profile.data;
+    const state = readRate(this.store(RATE_KEY));
+    if (!rateGate({ now: Date.now(), state, won, wins: d.stats.wins, since: d.since, otherOffer: false, portal: !!PORTAL })) return false;
+    setTimeout(() => {
+      if (this.mode !== 'hub') return;
+      if (this.modal || this.hub.busy) return tries < 30 && this.queueRating(won, tries + 1);
+      const asked = [...state.asked, Date.now()];
+      if (NATIVE) {
+        // the OS decides whether the sheet really shows; after 3 asks we stop trying for good
+        this.keep(RATE_KEY, { asked, ...(asked.length >= 3 ? { done: true } : {}) });
+        this.stats.feature('rate-ask', { native: NATIVE });
+        void requestNativeReview();
+        return;
+      }
+      this.keep(RATE_KEY, { asked });
+      this.stats.feature('rate-ask', { native: 'web' });
+      this.showModal(
+        rateCardModal(
+          () => {
+            this.keep(RATE_KEY, { asked, done: true });
+            this.stats.feature('rate-tap');
+            window.open(rateUrl(NATIVE, navigator.userAgent), '_blank', 'noopener');
+            this.closeModal();
+          },
+          async () => {
+            this.stats.feature('rate-share');
+            const r = await shareGame();
+            if (r === 'copied') toast('Link copied. Paste it to a friend', '#43ffa4');
+            this.closeModal();
+          },
+          () => this.closeModal(),
+        ),
+        'rate',
+      );
+    }, tries ? 1000 : 1600);
+    return true;
+  }
+
+  private remind(): RemindState {
+    return readRemind(this.store(REMIND_KEY));
+  }
+
+  /** Phone apps: ask once (a day or more in, after a few runs) whether they want reminders. */
+  private queueRemindAsk(tries = 0): boolean {
+    const d = this.profile.data;
+    if (!remindAskGate({ native: !!NATIVE, state: this.remind(), runs: d.stats.runs, since: d.since, now: Date.now() })) return false;
+    setTimeout(() => {
+      if (this.mode !== 'hub') return;
+      if (this.modal || this.hub.busy) return tries < 30 && this.queueRemindAsk(tries + 1);
+      this.keep(REMIND_KEY, { ...this.remind(), asked: true });
+      this.stats.feature('remind-ask');
+      this.showModal(
+        remindAskModal(
+          () => {
+            this.closeModal();
+            void this.setReminders(true);
+          },
+          () => {
+            this.stats.feature('remind-no');
+            this.closeModal();
+          },
+        ),
+        'remind',
+      );
+    }, tries ? 1000 : 1600);
+    return true;
+  }
+
+  /** Turn reminders on or off. Returns whether they're on afterwards (the phone may refuse). */
+  private async setReminders(on: boolean): Promise<boolean> {
+    if (!NATIVE) {
+      toast('Reminders work in the iPhone and Android apps', '#8d97ab');
+      return false;
+    }
+    if (on) {
+      const p = await reminderPermission(true);
+      if (p !== 'granted') {
+        this.keep(REMIND_KEY, { ...this.remind(), on: false, asked: true });
+        this.stats.feature('remind-denied');
+        toast(p === 'denied' ? 'Notifications are off for Final Transmission. Turn them on in your phone’s settings.' : 'Reminders aren’t available on this phone', '#8d97ab');
+        return false;
+      }
+    }
+    this.keep(REMIND_KEY, { ...this.remind(), on, asked: true });
+    this.stats.feature(on ? 'remind-on' : 'remind-off');
+    if (on) toast('Reminders on. At most one a day, never at night.', '#43ffa4');
+    else void setNativeReminders([], REMINDER_IDS);
+    return on;
+  }
+
+  /** Leaving the app: schedule the next reminders. Back in it: clear them (they're playing). */
+  private syncReminders(leaving: boolean) {
+    if (!NATIVE || !this.remind().on) return;
+    void setNativeReminders(leaving ? planReminders(Date.now(), this.profile.data.relayAt, RELAY_CAP_H) : [], REMINDER_IDS);
   }
 
   /** Back after a few hours: hand over what the relay earned, front and centre. */
@@ -1052,6 +1183,7 @@ class App {
     this.input.release();
     // After a first clear, land on the newly unlocked sector, ready to go.
     const goNext = rw.unlockedSector;
+    this.lastWon = r.won;
     const coach = !r.won ? this.profile.coach() : null;
     this.showModal(
       resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true)),
