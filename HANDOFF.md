@@ -189,3 +189,11 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - PC: number keys 1-3 pick a level-up card (ignored for 0.3 s after it opens, while a stats sheet is open, and for held keys).
 - PC: thin themed scrollbars everywhere (was the browser's grey bar); Supply/Armory/Talents/Missions content is a centred 720px column on wide windows (the lobby was already 480px).
 - Rate limits: normal play stays far under them (stats flush every 20 s, saves debounced). Players sharing one IP (school wifi, phone carrier NAT) share the limits; the game retries quietly if one is hit.
+
+## Dec 12-13: store rating prompt + opt-in reminders (Brian said yes Dec 13; shipped to the website)
+- New plugins: `@capacitor/local-notifications` 8.3.1 (official) and `@capacitor-community/in-app-review` 8.0.0, wired into ios/App/CapApp-SPM and android gradle by `cap sync`. The phone apps get the feature with their next store builds.
+- Rules live in `src/engage.ts` (pure, tests/engage.test.ts). Rating: back in the lobby after a WIN, 3+ wins, save 1+ day old, no other offer showing that return, 60 days apart, max 3 a year, stops once they tap Rate (web) or after 3 native asks. Native = OS review sheet straight away (no "do you like it?" question: Apple 5.6.1 / Google policy). Web = small card (Rate it / Share / Not now). localStorage `ds.ratePrompt`.
+- Reminders (phone apps only, off by default): one-time ask (3+ runs, save 1+ day old) or Settings → Reminders. On leaving the app: Relay full (relayAt + 8 h) and "new daily missions" next day 18:00; quiet hours 21:00-09:00 moved to 09:00; max one per local day; nothing beyond 2 days ahead; cleared when the app comes back. localStorage `ds.reminders` (per device, not in the save). Website shows the same Settings row, which says it works in the apps.
+- Android: POST_NOTIFICATIONS in the manifest, status-bar icon `res/drawable/ic_stat_notify.xml` (capacitor.config.ts plugins.LocalNotifications). No exact-alarm permission on purpose (inexact is fine, avoids Play's exact-alarm declaration).
+- Stats features: rate-ask (native|web), rate-tap, rate-share, remind-ask, remind-on, remind-off, remind-no, remind-denied. privacy.html has Reminders + Ratings paragraphs.
+- Apps get this in their next store builds (new plugins need a native build). App Store privacy labels unchanged (nothing collected).

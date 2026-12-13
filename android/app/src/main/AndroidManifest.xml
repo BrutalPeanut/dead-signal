@@ -44,4 +44,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Opt-in reminders (Settings → Reminders); Android 13+ asks the player first -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 </manifest>
