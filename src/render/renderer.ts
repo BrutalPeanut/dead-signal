@@ -2,6 +2,7 @@ import { isGun } from '../sim/data';
 import type { Game } from '../sim/game';
 import type { Enemy, Pickup } from '../sim/types';
 import { bladePositions, bladesActive, weaponStats } from '../sim/weapons';
+import { transmitter } from './transmitter';
 import { BOSS_DRAW, drawHero, SIGNAL } from './art';
 import { Fx } from './fx';
 import { Ground } from './ground';
@@ -155,6 +156,10 @@ export class Renderer {
 
     // screen space
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (g.distress) transmitter(ctx, g, (x, y) => ({
+      x: this.cssW / 2 + (x - this.camX - sx) * this.zoom,
+      y: this.cssH / 2 + (y - this.camY - sy) * this.zoom,
+    }), this.cssW, this.cssH);
     this.drawIndicators(ctx);
     this.drawScreenFx(ctx);
     this.drawJoystick(ctx);

@@ -1,3 +1,4 @@
+import { transmitter } from '../render/transmitter';
 import type { Game } from '../sim/game';
 import type { Fx } from '../render/fx';
 
@@ -32,6 +33,7 @@ export function drawOverlay(s: OverlayState) {
   ctx.clearRect(0, 0, s.w, s.h);
   drawBars(s);
   drawFloaters(s);
+  if (s.game.distress) transmitter(ctx, s.game, (x, y) => s.project(x, y, 0), s.w, s.h);
   drawGuide(s);
   drawIndicators(s);
   drawScreenFx(s);

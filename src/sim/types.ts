@@ -146,6 +146,7 @@ export interface ChestResult {
 }
 
 export type FxEvent =
+  | { t: 'radio'; reply: boolean }
   | { t: 'hit'; x: number; y: number; color: string }
   | { t: 'dmg'; x: number; y: number; v: number; crit: boolean }
   | { t: 'death'; x: number; y: number; kind: string; elite: boolean; r: number }

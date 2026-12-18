@@ -1,3 +1,4 @@
+import { updateDistress, type Distress } from './distress';
 import type { ChapterDef } from './chapters';
 import {
   BOSSES,
@@ -91,6 +92,8 @@ export class Game {
 
   state: RunState = 'play';
   time = 0;
+  distress?: Distress;
+  allowDistress = true;
   previewTime = 0;
   private previewUsed = false;
   private firstPick = true;
@@ -314,6 +317,7 @@ export class Game {
 
     this.updatePlayer(dt, mx, my);
     this.director(dt);
+    updateDistress(this);
     this.rebuildGrid();
     this.updateEnemies(dt);
     this.rebuildGrid();

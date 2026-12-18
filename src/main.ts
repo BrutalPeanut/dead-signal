@@ -341,6 +341,7 @@ class App {
     const g = new Game({ ...getChapter(sector), hpMul: 1, dmgMul: 1 }, base, Math.floor(Math.random() * 1e9));
     // fast-forward a bit so the screen is busy
     g.time = 30;
+    g.allowDistress = false;
     return g;
   }
 
@@ -1162,6 +1163,7 @@ class App {
         r: this.renderer instanceof Renderer3D ? '3d' : '2d',
         speed: this.speed,
         power: this.profile.power(),
+        distress: g.distress?.phase,
         combatSeconds: Math.round(g.time),
         bossSeconds: [...g.bossDurations, ...(g.boss ? [g.time - g.bossStartedAt] : [])].map(Math.round),
         bossHpPct: g.boss ? Math.ceil(100 * g.boss.hp / g.boss.maxHp) : undefined,
@@ -1315,6 +1317,9 @@ class App {
           break;
         case 'hit':
           audio.hit();
+          break;
+        case 'radio':
+          if (this.mode === 'run') audio.radio(e.reply);
           break;
         case 'death':
           audio.kill();
