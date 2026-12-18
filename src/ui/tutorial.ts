@@ -167,6 +167,11 @@ export class Tutorial {
     }
     if (g.time >= starTimes(g.runLength)[0] - 2 && !this.shown.has('half')) tips.push({ id: 'half', icon: '★', text: "Halfway there! That's your first star.", until: 4 });
 
+    const chest = g.pickups.find(p => p.alive && p.kind === 'chest');
+    if (chest && !this.shown.has('chest')) {
+      tips.unshift({ id: 'chest', icon: '📦', text: 'Grab the gold elite’s chest for a free upgrade!', until: 5,
+        done: () => !chest.alive, target: () => chest.alive ? chest : null });
+    }
     const cur = this.cur;
     const curDone = !cur || cur.id === 'move' || g.time >= cur.until || (cur.done?.(g) ?? false);
     const next = urgent[0] ?? (curDone && this.wall >= this.quietUntil ? tips[0] : undefined);
@@ -183,4 +188,4 @@ export class Tutorial {
 /** First level-up of a new player's run: keep it to one idea. */
 export const LEVELUP_TIP_FIRST = 'Pick one! New weapons fire on their own.';
 /** Later level-ups in the tutorial run: now teach supports and pairing. */
-export const LEVELUP_TIP = 'A = attack, S = support. 🔗 Each weapon pairs with one support: max the weapon while holding its partner to evolve it.';
+export const LEVELUP_TIP = 'A = attack, S = support. 🔗 Each weapon pairs with one support: max the weapon, hold its partner, then grab a chest.';

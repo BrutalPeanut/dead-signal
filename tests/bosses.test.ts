@@ -60,3 +60,29 @@ describe('boss fights', () => {
     expect(g.cage).not.toBeNull();
   });
 });
+
+it('locks delayed campaign boss stats to the scheduled time, without capping Endless', () => {
+  const stats = (time: number, endless = false) => {
+    const g = new Game(getChapter(17), base, 7);
+    if (endless) g.mods.mode = 'endless';
+    g.time = time;
+    (g as any).spawnBoss('colossus', false);
+    return [g.boss!.hp, g.boss!.dmg];
+  };
+  expect(stats(521)).toEqual(stats(300));
+  expect(stats(521, true)[0]).toBeGreaterThan(stats(300, true)[0]);
+});
+
+it('a missed Warden charge into the wall exposes its back only briefly', () => {
+  const g = new Game(getChapter(1), base, 1);
+  (g as any).spawnBoss('warden', false);
+  const w = g.boss!;
+  Object.assign(w, { x: g.cage!.r - 21, y: 0, state: 2, stateT: 0.2, aimA: 0 });
+  g.step(0, 0);
+  expect(w.exposed).toBeGreaterThan(0);
+  const before = w.hp;
+  g.damage(w, 10);
+  expect(before - w.hp).toBeGreaterThan(15);
+  for (let i = 0; i < 105; i++) g.step(0, 0);
+  expect(w.exposed).toBe(0);
+});

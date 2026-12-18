@@ -139,6 +139,7 @@ export class Hud {
     this.runMarks[1].querySelector('small')!.textContent = fmtTime(s2).replace(/^0/, '');
     this.el.classList.toggle('m-daily', mode === 'daily');
     this.el.classList.toggle('m-endless', mode === 'endless');
+    delete this.cache.ot;
     this.timerSub.textContent = mode === 'endless' ? (best > 0 ? ` BEST ${fmtTime(best)}` : '') : ` / ${fmtTime(len)}`;
     this.dailyBest = bestScore;
     this.endlessBest = mode === 'endless' ? best : 0;
@@ -168,7 +169,9 @@ export class Hud {
     this.set('sc', this.score, g.score().toLocaleString());
     this.xpFill.style.width = `${Math.min(100, (g.xp / g.xpNeed) * 100).toFixed(1)}%`;
     this.set('lvl', this.lvl, `LV ${g.level}`);
-    this.set('t', this.timer, fmtTime(this.mode === 'endless' ? g.time : Math.min(g.time, this.len)));
+    const overtime = this.mode !== 'endless' && g.time >= this.len;
+    this.set('t', this.timer, overtime ? '+' + fmtTime(g.time - this.len) : fmtTime(g.time));
+    if (overtime) this.set('ot', this.timerSub, ' OT');
     this.set('k', this.kills, fmtNum(g.kills));
     if (!this.beatShown && ((this.mode === 'daily' && this.dailyBest > 0 && g.score() > this.dailyBest) || (this.mode === 'endless' && this.endlessBest > 30 && g.time > this.endlessBest))) {
       this.beatShown = true;
@@ -184,7 +187,7 @@ export class Hud {
 
     if (g.boss) {
       this.boss.classList.add('on');
-      this.set('bn', this.bossName, BOSSES[g.boss.boss!].name.toUpperCase());
+      this.set('bn', this.bossName, g.boss.exposed ? 'BACK EXPOSED' : BOSSES[g.boss.boss!].name.toUpperCase());
       this.bossFill.style.width = `${Math.max(0, (g.boss.hp / g.boss.maxHp) * 100).toFixed(1)}%`;
     } else this.boss.classList.remove('on');
 
@@ -564,6 +567,7 @@ export function chestModal(g: Game, onClose: () => void) {
     h('div.chest-box', h('div.lid')),
     h('h2', { style: { color: '#ffd34d' } }, c.big ? 'BOSS CACHE' : 'SUPPLY CHEST'),
     h('div.sub', c.evolutions.length ? 'Your gear transformed.' : 'Free upgrades.'),
+    c.preview ? h('div.sub', 'Bonus · 8s Railstorm preview. Earn it with Pulse Pistol Lv 5 + Targeting Chip + chest.') : null,
     h('div.cards', items),
     h('div.actions', h('button.btn.primary', { onclick: onClose }, 'Collect')),
   );

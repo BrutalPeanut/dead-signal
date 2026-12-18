@@ -87,6 +87,11 @@ export class Game {
 
   state: RunState = 'play';
   time = 0;
+  previewTime = 0;
+  private previewUsed = false;
+  private firstPick = true;
+  bossStartedAt = 0;
+  bossDurations: number[] = [];
   kills = 0;
   gold = 0;
   bossKills = 0;
@@ -297,6 +302,10 @@ export class Game {
       dt *= 0.3;
     }
     this.time += dt;
+    if (this.previewTime > 0) {
+      this.previewTime = Math.max(0, this.previewTime - dt);
+      if (!this.previewTime) this.fx.push({ t: 'toast', text: 'Railstorm · Lv 5 pistol + chip + chest', color: '#5ef2ff' });
+    }
 
     this.updatePlayer(dt, mx, my);
     this.director(dt);
@@ -380,14 +389,16 @@ export class Game {
       }
     }
 
-    let et: number | undefined = ELITE_TIMES[this.eliteIdx];
+    // Leave time to use the training chest before the 2:00 boss.
+    const trainingElite = this.mods.tutorial && this.eliteIdx === 0;
+    let et: number | undefined = trainingElite ? 120 : ELITE_TIMES[this.eliteIdx];
     if (et === undefined && this.endless) et = this.endlessEliteT ||= ELITE_TIMES[ELITE_TIMES.length - 1] + 300;
     if (et !== undefined && t >= et) {
       this.eliteIdx++;
       if (this.endless && this.eliteIdx > ELITE_TIMES.length) this.endlessEliteT += 300;
       if (!bossActive) {
         const kinds: EnemyKind[] = ['brute', 'shambler', 'bloater'];
-        this.spawnEnemy(this.rng.pick(kinds), true);
+        this.spawnEnemy(trainingElite ? 'shambler' : this.rng.pick(kinds), true);
         this.fx.push({ t: 'banner', text: 'ELITE DETECTED', sub: 'Kill it for a supply chest', color: '#ffc94d' });
       }
     }
@@ -523,7 +534,10 @@ export class Game {
     this.shots.length = 0;
     const cr = Math.min(this.viewW, this.viewH) * 0.95 + 20;
     this.cage = { x: this.px, y: this.py, r: Math.max(215, cr) };
-    const hp = def.hp * this.chapter.hpMul * this.mods.enemyHp * this.endlessRamp() * hpScale(this.T) * (mid ? 1.3 : 1.5) * 0.45 * (this.mods.tutorial ? TUTORIAL_BOSS_HP : 1);
+    // A lingering mid-boss can delay the final spawn. Campaign stats stop at the whistle.
+    const clock = this.mods.mode === 'campaign' && !mid ? Math.min(this.T, this.runLength * TIME_SCALE) : this.T;
+    this.bossStartedAt = this.time;
+    const hp = def.hp * this.chapter.hpMul * this.mods.enemyHp * this.endlessRamp() * hpScale(clock) * (mid ? 1.3 : 1.5) * 0.45 * (this.mods.tutorial ? TUTORIAL_BOSS_HP : 1);
     const b: Enemy = {
       id: this.newId(),
       kind: 'boss',
@@ -536,7 +550,7 @@ export class Game {
       hp,
       maxHp: hp,
       speed: def.speed,
-      dmg: def.dmg * this.chapter.dmgMul * this.mods.enemyDmg * (1 + this.T / 1200),
+      dmg: def.dmg * this.chapter.dmgMul * this.mods.enemyDmg * (1 + clock / 1200),
       xp: 60,
       mass: 40,
       elite: false,
@@ -714,7 +728,8 @@ export class Game {
   damage(e: Enemy, base: number, kbx = 0, kby = 0, kb = 0, color = '#ffffff'): boolean {
     if (!e.alive) return false;
     const crit = this.rng.chance(this.base.crit);
-    const v = base * this.dmgMul * (crit ? this.base.critMul : 1) * this.rng.range(0.9, 1.1);
+    const rear = e.exposed && (this.px - e.x) * Math.cos(e.aimA) + (this.py - e.y) * Math.sin(e.aimA) < 0;
+    const v = (rear ? 1.75 : 1) * base * this.dmgMul * (crit ? this.base.critMul : 1) * this.rng.range(0.9, 1.1);
     this.dmgBy[this.src] = (this.dmgBy[this.src] ?? 0) + Math.min(v, Math.max(0, e.hp));
     e.hp -= v;
     e.flash = 0.09;
@@ -744,6 +759,7 @@ export class Game {
 
     if (e.kind === 'boss') {
       this.bossKills++;
+      this.bossDurations.push(this.time - this.bossStartedAt);
       // another boss still standing keeps the arena and the health bar
       const other = this.enemies.find((o) => o.alive && o.kind === 'boss' && o !== e) ?? null;
       this.boss = other;
@@ -1034,6 +1050,7 @@ export class Game {
 
   addPickup(kind: PickupKind, x: number, y: number, value: number): Pickup {
     const p: Pickup = { kind, x, y, value, pulled: false, vx: 0, vy: 0, alive: true, drop: 0, big: false };
+    if (this.mods.tutorial && kind === 'chest') p.assistAt = this.time + 5;
     this.pickups.push(p);
     return p;
   }
@@ -1050,6 +1067,10 @@ export class Game {
         continue;
       }
       if (p.kind === 'xp') gems++;
+      if (this.mods.tutorial && !p.pulled) {
+        if (p.kind === 'xp' && this.level === 1 && this.time >= 9) p.pulled = true;
+        if (p.assistAt !== undefined && this.time >= p.assistAt) p.pulled = true;
+      }
       const d2 = dist2(p.x, p.y, px, py);
       if (!p.pulled && (p.kind === 'xp' || p.kind === 'gold') && d2 < r2) p.pulled = true;
       if (p.pulled) {
@@ -1141,6 +1162,12 @@ export class Game {
   private openLevelUp() {
     this.pendingLevels--;
     this.offers = buildOffers(this.rng, this.weapons, this.passives, 3, this.loadout);
+    if (this.mods.tutorial && this.firstPick && this.weapons.length === 1 && this.weapons[0].id === 'pistol' && this.weapons[0].level === 1) {
+      this.offers = (['pistol', 'blades', 'arc'] as const).map(id => ({
+        type: 'weapon', id, level: id === 'pistol' ? 2 : 1, isNew: id !== 'pistol',
+      }));
+    }
+    this.firstPick = false;
     this.state = 'levelup';
     this.fx.push({ t: 'levelup' });
   }
@@ -1225,12 +1252,22 @@ export class Game {
       this.applyOffer(o);
       res.upgrades.push(o);
     }
+    if (this.mods.tutorial && !this.previewUsed && !res.evolutions.length && this.weapons.some(w => w.id === 'pistol' && !w.evolved)) {
+      res.preview = true;
+      this.previewUsed = true;
+    }
     this.chest = res;
     this.state = 'chest';
   }
 
   closeChest() {
     if (this.state !== 'chest') return;
+    if (this.chest?.preview) {
+      this.previewTime = 8;
+      const pistol = this.weapons.find(w => w.id === 'pistol');
+      if (pistol) pistol.timer = 0;
+      this.fx.push({ t: 'banner', text: 'RAILSTORM', sub: '8 second preview', color: '#5ef2ff' });
+    }
     this.chest = null;
     this.state = 'play';
   }

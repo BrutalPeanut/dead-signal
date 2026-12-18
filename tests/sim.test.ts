@@ -97,3 +97,47 @@ describe('level-up offers', () => {
     for (const o of offers) if (o.type === 'weapon') expect(o.isNew).toBe(false);
   });
 });
+
+describe('training assists', () => {
+  it('pulls missed shards and offers three attacks only on the first pick', () => {
+    const g = new Game(getChapter(0), base(), 42);
+    g.mods.tutorial = true;
+    g.time = 8.99;
+    const shard = g.addPickup('xp', 180, 0, 10);
+    g.step(0, 0);
+    expect(shard.pulled).toBe(true);
+    for (let i = 0; i < 60; i++) g.step(0, 0);
+    expect(g.offers.map(o => 'id' in o && o.id)).toEqual(['pistol', 'blades', 'arc']);
+    g.choose(0);
+    const other = g.addPickup('xp', 180, 0, 1);
+    g.step(0, 0);
+    expect(other.pulled).toBe(false);
+  });
+
+  it('pulls a missed training chest and pauses the firing preview through choices', () => {
+    const g = new Game(getChapter(0), base(), 1);
+    g.mods.tutorial = true;
+    const chest = g.addPickup('chest', 160, 0, 0);
+    g.time = 4.9;
+    g.step(0, 0);
+    expect(chest.pulled).toBe(false);
+    for (let i = 0; i < 60; i++) g.step(0, 0);
+    expect(g.chest?.preview).toBe(true);
+    expect(g.chest?.upgrades.length).toBe(1);
+    g.closeChest();
+    const snapshot = g.weapons[0].level;
+    g.gainXp(10);
+    g.step(0, 0);
+    const remaining = g.previewTime;
+    expect(remaining).toBeCloseTo(8, 1);
+    g.step(0, 0);
+    expect(g.previewTime).toBe(remaining);
+    expect(g.weapons[0].level).toBe(snapshot);
+    expect(g.result().evolutions).toBe(0);
+    for (let i = 0; i < 500; i++) {
+      if (g.state === 'levelup') g.choose(0);
+      g.step(0, 0);
+    }
+    expect(g.previewTime).toBe(0);
+  });
+});
