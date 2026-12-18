@@ -43,7 +43,7 @@ export function damageRows(damage: RunResult['damage']) {
   const rows = Object.entries(damage ?? {}).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
   const total = rows.reduce((sum, [, amount]) => sum + amount, 0);
   return rows.map(([id, value]) => {
-    const name = WEAPONS[id as keyof typeof WEAPONS]?.name ?? (id === 'emp' ? 'EMP' : 'Other');
+    const name = WEAPONS[id as keyof typeof WEAPONS]?.name ?? (id === 'emp' ? 'EMP' : id === 'sentry' ? 'Sentry' : 'Other');
     return { name, amount: Math.round(value).toLocaleString(), share: Math.round(100 * value / total) };
   });
 }

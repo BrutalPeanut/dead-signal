@@ -1,8 +1,13 @@
 /**
- * All sound is synthesized with WebAudio — no asset downloads, tiny bundle.
+ * WebAudio synthesis with two bundled, offline radio samples.
  * SFX are rate-limited per type so 300 simultaneous hits don't turn into noise.
  */
+import call from './assets/radio/call.mp3';
+import reply from './assets/radio/reply.mp3';
+
 export class Audio {
+  private voices: AudioBuffer[] = [];
+  private voiceBus!: GainNode;
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private sfxBus!: GainNode;
@@ -39,6 +44,14 @@ export class Audio {
     this.sfxBus = this.ctx.createGain();
     this.sfxBus.gain.value = this.sfxOn ? 0.55 : 0;
     this.sfxBus.connect(this.master);
+    this.voiceBus = this.ctx.createGain();
+    this.voiceBus.gain.value = this.sfxOn ? 0.95 : 0;
+    this.voiceBus.connect(this.master);
+    const context = this.ctx;
+    if (context.decodeAudioData) [call, reply].forEach((url, index) => {
+      void fetch(url).then(r => r.arrayBuffer()).then(data => context.decodeAudioData(data))
+        .then(buffer => { this.voices[index] = buffer; }).catch(() => { /* caption and two-note cue remain */ });
+    });
     this.musicBus = this.ctx.createGain();
     // honour the saved settings: the context is created on the first tap, after setSfx/setMusic ran
     this.musicBus.gain.value = this.musicOn ? 0.32 : 0;
@@ -51,6 +64,8 @@ export class Audio {
 
   setSfx(on: boolean) {
     this.sfxOn = on;
+    if (this.voiceBus) this.voiceBus.gain.value = on ? 0.95 : 0;
+    if (this.ctx) this.sfxBus.gain.cancelScheduledValues?.(this.ctx.currentTime);
     if (this.sfxBus) this.sfxBus.gain.value = on ? 0.55 : 0; // also silences sounds already queued
   }
 
@@ -63,6 +78,7 @@ export class Audio {
 
   setMusic(on: boolean) {
     this.musicOn = on;
+    if (this.ctx) this.musicBus.gain.cancelScheduledValues?.(this.ctx.currentTime);
     if (this.musicBus) this.musicBus.gain.value = on ? 0.32 : 0;
   }
 
@@ -109,6 +125,26 @@ export class Audio {
   }
 
   // ------------------------------------------------------------------ sfx
+
+  radio(answer: boolean) {
+    if (!this.ctx || !this.gate('radio', 0.5)) return;
+    const c = this.ctx;
+    const buffer = this.voices[Number(answer)];
+    const end = c.currentTime + (buffer?.duration ?? 0.5) + 0.22;
+    for (const [bus, gain] of [[this.musicBus, this.musicOn ? 0.32 : 0], [this.sfxBus, 0.55]] as const) {
+      bus.gain.cancelScheduledValues(c.currentTime);
+      bus.gain.setTargetAtTime(gain * 0.23, c.currentTime, 0.03);
+      bus.gain.setTargetAtTime(gain, end, 0.14);
+    }
+    this.noiseHit(0.22, 0.19, 'bandpass', 2400, 0, this.voiceBus);
+    this.tone(660, 0.1, 'sine', 0.14, undefined, 0, this.voiceBus);
+    this.tone(answer ? 990 : 495, 0.13, 'sine', 0.14, undefined, 0.09, this.voiceBus);
+    if (!buffer) return;
+    const voice = c.createBufferSource();
+    voice.buffer = buffer;
+    voice.connect(this.voiceBus);
+    voice.start(c.currentTime + 0.22);
+  }
 
   shoot(weapon: string) {
     if (!this.gate('shoot-' + weapon, 0.07)) return;
