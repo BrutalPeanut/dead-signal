@@ -1157,6 +1157,9 @@ class App {
         r: this.renderer instanceof Renderer3D ? '3d' : '2d',
         speed: this.speed,
         power: this.profile.power(),
+        combatSeconds: Math.round(g.time),
+        bossSeconds: [...g.bossDurations, ...(g.boss ? [g.time - g.bossStartedAt] : [])].map(Math.round),
+        bossHpPct: g.boss ? Math.ceil(100 * g.boss.hp / g.boss.maxHp) : undefined,
       },
     });
     if (this.ftue) this.stats.feature('ftue:' + ftueEnd(r.won, this.retreated), { t: Math.round(r.time) });

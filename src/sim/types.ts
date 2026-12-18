@@ -28,6 +28,8 @@ export interface Enemy {
   // boss AI scratch
   state: number;
   stateT: number;
+  chargeHit?: boolean;
+  exposed?: number;
   aimA: number;
   phase2: boolean;
 }
@@ -111,6 +113,7 @@ export interface Pickup {
   vy: number;
   alive: boolean;
   drop: number; // airdrop fall animation timer (>0 = still falling, not collectible)
+  assistAt?: number;
   big: boolean; // chest from boss vs elite
 }
 
@@ -139,6 +142,7 @@ export interface ChestResult {
   big: boolean;
   evolutions: WeaponId[];
   upgrades: Offer[];
+  preview?: boolean;
 }
 
 export type FxEvent =

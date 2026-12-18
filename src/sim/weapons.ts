@@ -142,7 +142,9 @@ export function updateWeapons(g: Game, dt: number) {
   const atk = g.base.atk;
   g.gunAimT = Math.max(0, g.gunAimT - dt);
   for (const w of g.weapons) {
-    const s = withPartner(g, w, weaponStats(w));
+    // Preview changes firing only. Offers, chest eligibility and progress use the original weapon.
+    const preview = w.id === 'pistol' && g.previewTime > 0;
+    const s = withPartner(g, w, preview ? WEAPONS.pistol.evo : weaponStats(w));
     const dmg = s.dmg * atk;
     g.src = w.id;
     switch (w.id) {
@@ -166,7 +168,7 @@ export function updateWeapons(g: Game, dt: number) {
             aimGun(g, a, s.cd);
           }
           fire(g, {
-            kind: w.evolved ? 'rail' : 'bolt',
+            kind: w.evolved || preview ? 'rail' : 'bolt',
             x: g.px + Math.cos(a) * 14,
             y: g.py + Math.sin(a) * 14,
             vx: Math.cos(a) * sp,
@@ -176,7 +178,7 @@ export function updateWeapons(g: Game, dt: number) {
             life: s.dur,
             maxLife: s.dur,
             pierce: s.pierce,
-            evo: w.evolved,
+            evo: w.evolved || preview,
           });
         }
         g.fx.push({ t: 'shoot', weapon: 'pistol' });

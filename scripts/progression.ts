@@ -110,6 +110,10 @@ for (let run = 1; run <= maxRuns && p.data.unlocked < CHAPTER_COUNT; run++) {
     g.fx.length = 0;
     steps++;
   }
+  if (g.state !== 'won' && g.state !== 'dead') {
+    console.log(`TIMEOUT run ${run} S${sector + 1} t=${Math.round(g.time)} boss=${g.boss?.boss ?? 'none'} hp=${Math.ceil(g.boss?.hp ?? 0)}`);
+    continue; // no fictitious killing blow or rewards
+  }
   const won = g.state === 'won';
   const was = p.data.unlocked;
   const rw = p.applyRun(sector, g.result(), rng.int(1, 1e9));
