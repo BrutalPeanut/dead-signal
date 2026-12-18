@@ -202,3 +202,10 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Production access granted (dashboard, Dec 17). Production track: all 177 countries + rest of world added (closed track keeps its own list, not synced). Production release 1 = build 12 (1.0.1, live ads), full rollout, en-US notes; uploaded via JS fetch of the android-builds raw URL + DataTransfer (works in Brian's Chrome). Sent for review ~7:55 PM ET Dec 17 with managed publishing OFF, so it goes live automatically once Google approves (Google says up to 7 days).
 - Only warning: no deobfuscation file (we don't use R8). Default store listing still showed "Draft changes" earlier; check after approval that the Dec 9 listing text is live.
 - After it's live: AdMob (authuser=1) → Apps → Android app ~8554362492 → Add store → link the Play listing; then check limited ad serving clears.
+
+## Dec 18: gameplay stack merged (PRs 177-180, website live; native apps get it with their next build)
+- Brian's four stacked PRs merged in order as merge commits: 177 training evolution preview + campaign boss overtime cap + Warden back-exposed window; 178 queued level-up picks, opt-in Auto bonus setting (`settings.autoBonus`, migrated in normalizeSave), Retry sector, damage breakdown; 179 optional distress calls in even campaign sectors (`src/sim/distress.ts`, bundled radio mp3s); 180 combat cues, hit-stop, evolved/boss audio, Damage numbers toggle.
+- Fix added on 179 before merge: the radio cue restored the SFX bus to 0.55 even with Sound effects off (`audio.radio` now uses `sfxOn ? 0.55 : 0`).
+- Checks: 203 tests, build; campaign bot ECON=free seeds 2-7, S20 cleared in avg 51 runs (main was 57). Seed 1 no-econ had one TIMEOUT at S13 Colossus (t=719) and a slow S9 (17 tries vs 4); watch S9 in stats.sectors.
+- Known nits not fixed: sentry leaves `g.src='sentry'` set (damage attribution); Damage numbers toggle applies from the next run.
+- Store apps unchanged: iPhone 1.0.1 and Android build 12 bundle their own web build. PR 164 (Skip Ads $3.99) closed as out of date (Skip Ads is $2.99 everywhere).
