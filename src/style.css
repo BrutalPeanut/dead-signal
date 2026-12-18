@@ -5299,3 +5299,16 @@ body:has(.lobby-body) .toast {
   background: rgba(140, 160, 190, 0.35);
   border-radius: 3px;
 }
+
+.build-report {
+  width: min(100%, 360px);
+  color: #c9deef;
+  font-size: 13px;
+  margin: 6px 0;
+  flex-shrink: 0;
+}
+.build-report summary { padding: 8px; cursor: pointer; color: #71f6ff; text-align: center; }
+.build-report div, .retry-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.build-report p { color: #ffd34d; text-align: center; margin: 6px; }
+.retry-row { flex-wrap: wrap; justify-content: center; margin: 8px auto; }
+.results > .rp-hint { font-size: 12px; color: #b4c7d6; }

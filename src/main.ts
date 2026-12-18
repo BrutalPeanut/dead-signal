@@ -534,6 +534,7 @@ class App {
     this.speedOk = !adsOn() || this.profile.speedActive();
     this.hud.setSpeed(this.speed, !this.tutorialOn, this.speedOk);
     this.game.adRevive = adsOn();
+    this.game.autoBonus = !!this.profile.data.settings.autoBonus;
     this.runFrames = this.runMs = 0;
     this.retreated = false;
     this.stats.track('run_start', { s: sector, m: mode, d: { gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
@@ -1122,6 +1123,10 @@ class App {
   }
 
   private showModal(el: HTMLElement, key: string) {
+    if (this.modal === el) {
+      this.modalFor = key;
+      return;
+    }
     this.closeModal();
     this.modal = el;
     this.modalFor = key;
@@ -1187,9 +1192,18 @@ class App {
     // After a first clear, land on the newly unlocked sector, ready to go.
     const goNext = rw.unlockedSector;
     this.lastWon = r.won;
+    this.hud.el.remove();
     const coach = !r.won ? this.profile.coach() : null;
     this.showModal(
-      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true)),
+      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
+        !r.won && !r.retreated && mode === 'campaign' ? () => {
+          if (this.game !== g || this.modalFor !== 'results') return;
+          this.closeModal();
+          this.paused = false;
+          this.acc = 0;
+          this.last = performance.now();
+          this.startRun(this.sector, mode);
+        } : undefined),
       'results',
     );
     if (r.won) audio.evolve();
@@ -1208,7 +1222,7 @@ class App {
     if (this.paused) return;
     switch (g.state) {
       case 'levelup': {
-        const key = 'lvl' + g.level + ':' + g.offers.map((o) => (o as any).id ?? o.type).join() + g.rerolls + ':' + g.adRerolls;
+        const key = 'lvl' + g.level + ':' + g.pendingLevels + ':' + g.offers.map((o) => (o as any).id ?? o.type).join() + g.rerolls + ':' + g.adRerolls;
         if (this.modalFor !== key) {
           this.input.release();
           this.showModal(
@@ -1219,6 +1233,7 @@ class App {
                 haptic(10);
                 g.choose(i);
                 if (g.state === 'play') this.closeModal();
+                else this.syncRunUi();
               },
               () => {
                 if (g.reroll()) audio.click();
@@ -1234,6 +1249,7 @@ class App {
                 : undefined,
               // a new player's first pick: no pairing lines yet, those come with the next tip
               this.tutorialOn && g.level <= 2,
+              this.modal?.classList.contains('lvlup') ? this.modal : undefined,
             ),
             key,
           );

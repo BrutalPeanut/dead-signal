@@ -141,3 +141,34 @@ describe('training assists', () => {
     expect(g.previewTime).toBe(0);
   });
 });
+
+it('keeps queued choices in one batch and never auto-picks a skill', () => {
+  const g = new Game(getChapter(1), base(), 20);
+  g.autoBonus = true;
+  g.pendingLevels = 3;
+  g.step(0, 0);
+  expect(g.state).toBe('levelup');
+  g.choose(0);
+  g.choose(0);
+  expect(g.fx.filter(f => f.t === 'levelup')).toHaveLength(1);
+  expect(g.pendingLevels).toBe(0);
+  g.choose(0);
+  expect(g.state).toBe('play');
+});
+
+it('only auto-collects fillers when enabled, healing first below 70%', () => {
+  const g = new Game(getChapter(1), base(), 21);
+  g.weapons[0].level = 5;
+  g.loadout = {maxW:1, maxP:0, weapons:null};
+  g.hp = g.maxHp * 0.55;
+  g.pendingLevels = 2;
+  g.autoBonus = true;
+  g.step(0, 0);
+  expect(g.hp).toBeCloseTo(g.maxHp * 0.85);
+  expect(g.gold).toBe(40);
+  expect(g.state).toBe('play');
+  g.autoBonus = false;
+  g.pendingLevels = 1;
+  g.step(0, 0);
+  expect(g.state).toBe('levelup');
+});

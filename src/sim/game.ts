@@ -60,6 +60,10 @@ export interface RunResult {
   bossKills: number;
   eliteKills: number;
   evolutions?: number;
+  elapsed?: number;
+  bossLeft?: { name: string; percent: number };
+  damage?: Record<string, number>;
+  nextEvolution?: string;
   score?: number;
   mode?: 'campaign' | 'daily' | 'endless';
   /** Length of this run's timer (for star thresholds in the UI). */
@@ -108,6 +112,7 @@ export class Game {
   xp = 0;
   xpNeed = xpToNext(1);
   pendingLevels = 0;
+  autoBonus = false;
   rerolls: number;
   revives: number;
   aim = 0; // facing angle of player's gun
@@ -1159,9 +1164,15 @@ export class Game {
 
   // ------------------------------------------------------------------ choices
 
-  private openLevelUp() {
-    this.pendingLevels--;
-    this.offers = buildOffers(this.rng, this.weapons, this.passives, 3, this.loadout);
+  private openLevelUp(queued = false) {
+    while (this.pendingLevels > 0) {
+      this.pendingLevels--;
+      this.offers = buildOffers(this.rng, this.weapons, this.passives, 3, this.loadout);
+      if (!this.autoBonus || this.offers.some(o => o.type === 'weapon' || o.type === 'passive')) break;
+      this.applyOffer({ type: this.hp < 0.7 * this.maxHp ? 'heal' : 'gold' });
+      this.offers = [];
+    }
+    if (!this.offers.length) return;
     if (this.mods.tutorial && this.firstPick && this.weapons.length === 1 && this.weapons[0].id === 'pistol' && this.weapons[0].level === 1) {
       this.offers = (['pistol', 'blades', 'arc'] as const).map(id => ({
         type: 'weapon', id, level: id === 'pistol' ? 2 : 1, isNew: id !== 'pistol',
@@ -1169,7 +1180,7 @@ export class Game {
     }
     this.firstPick = false;
     this.state = 'levelup';
-    this.fx.push({ t: 'levelup' });
+    if (!queued) this.fx.push({ t: 'levelup' });
   }
 
   reroll(): boolean {
@@ -1197,7 +1208,7 @@ export class Game {
     this.applyOffer(o);
     this.offers = [];
     this.state = 'play';
-    if (this.pendingLevels > 0) this.openLevelUp();
+    if (this.pendingLevels > 0) this.openLevelUp(true);
   }
 
   applyOffer(o: Offer) {
@@ -1302,7 +1313,13 @@ export class Game {
   }
 
   result(): RunResult {
+    const next = this.weapons.filter(w => !w.evolved).sort((a, b) => b.level - a.level)[0];
+    const recipe = next && WEAPONS[next.id];
     return {
+      elapsed: this.time,
+      bossLeft: this.boss?.boss ? { name: BOSSES[this.boss.boss].name, percent: Math.max(1, Math.ceil(100 * this.boss.hp / this.boss.maxHp)) } : undefined,
+      damage: { ...this.dmgBy },
+      nextEvolution: recipe ? `${recipe.evoName} · ${recipe.name} Lv 5 + ${PASSIVES[recipe.partner].name} + chest` : undefined,
       won: this.state === 'won',
       time: this.endless ? this.time : Math.min(this.time, this.runLength),
       mode: this.mods.mode,

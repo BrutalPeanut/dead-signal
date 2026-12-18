@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { resultTitle, deathTip } from '../src/ui/screens';
-import { Profile, aheadOf } from '../src/meta/profile';
+import { resultTitle, deathTip, remainingTime, damageRows } from '../src/ui/screens';
+import { Profile, aheadOf, normalizeSave } from '../src/meta/profile';
 
 class MemStorage {
   m = new Map<string, string>();
@@ -40,4 +40,19 @@ describe('QA report regressions', () => {
     b.asc = { ...(b.asc ?? {}), rank: 1 } as typeof b.asc;
     expect(aheadOf(b, a)).toBe(true); // an ascension outranks a pre-ascension save
   });
+});
+
+it('shows positive near misses and ranks damage by effective contribution', () => {
+  expect(remainingTime(150 - 149.77)).toBe('Less than a second');
+  expect(remainingTime(1.1)).toBe('00:02');
+  expect(damageRows({ arc: 25, pistol: 75 })[0]).toMatchObject({name:'Pulse Pistol',share:75});
+  expect(damageRows({})).toEqual([]);
+});
+
+it('migrates older profiles with auto bonus off and remembers opt-in', () => {
+  const data = mk().data;
+  delete data.settings.autoBonus;
+  expect(normalizeSave(data)?.settings.autoBonus).toBe(false);
+  data.settings.autoBonus = true;
+  expect(normalizeSave(data)?.settings.autoBonus).toBe(true);
 });
