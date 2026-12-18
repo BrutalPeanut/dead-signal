@@ -131,7 +131,7 @@ export class Audio {
     const c = this.ctx;
     const buffer = this.voices[Number(answer)];
     const end = c.currentTime + (buffer?.duration ?? 0.5) + 0.22;
-    for (const [bus, gain] of [[this.musicBus, this.musicOn ? 0.32 : 0], [this.sfxBus, 0.55]] as const) {
+    for (const [bus, gain] of [[this.musicBus, this.musicOn ? 0.32 : 0], [this.sfxBus, this.sfxOn ? 0.55 : 0]] as const) {
       bus.gain.cancelScheduledValues(c.currentTime);
       bus.gain.setTargetAtTime(gain * 0.23, c.currentTime, 0.03);
       bus.gain.setTargetAtTime(gain, end, 0.14);
