@@ -1,3 +1,4 @@
+import { combatCues } from '../render/combatCues';
 import { transmitter } from '../render/transmitter';
 import type { Game } from '../sim/game';
 import type { Fx } from '../render/fx';
@@ -33,6 +34,7 @@ export function drawOverlay(s: OverlayState) {
   ctx.clearRect(0, 0, s.w, s.h);
   drawBars(s);
   drawFloaters(s);
+  combatCues(ctx, s.game, s.project);
   if (s.game.distress) transmitter(ctx, s.game, (x, y) => s.project(x, y, 0), s.w, s.h);
   drawGuide(s);
   drawIndicators(s);
@@ -64,13 +66,14 @@ function drawFloaters(s: OverlayState) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
+  const hero = s.project(s.game.px, s.game.py, 18);
   for (const f of s.fx.floaters) {
     // floaters rise in sim y (screen up); lift them into the air instead
     const p = s.project(f.x, f.y, 26);
     if (!p.ok) continue;
     const a = Math.min(1, f.life * 4);
     const pop = f.crit ? 1 + Math.max(0, f.life - 0.6) * 3 : 1;
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = Math.hypot(p.x - hero.x, p.y - hero.y) < 36 ? a * 0.18 : a;
     ctx.font = `800 ${(f.crit ? 15 : 11) * pop}px "Chakra Petch", system-ui, sans-serif`;
     ctx.lineWidth = 3.4;
     ctx.strokeStyle = 'rgba(10,6,12,0.9)';

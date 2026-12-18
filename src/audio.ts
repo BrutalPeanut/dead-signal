@@ -2,6 +2,7 @@
  * WebAudio synthesis with two bundled, offline radio samples.
  * SFX are rate-limited per type so 300 simultaneous hits don't turn into noise.
  */
+import type { BossKind, WeaponId } from './sim/data';
 import call from './assets/radio/call.mp3';
 import reply from './assets/radio/reply.mp3';
 
@@ -23,6 +24,7 @@ export class Audio {
   private nextNote = 0;
   private step = 0;
   private playing = false;
+  danger = 0;
   intensity = 0; // 0..1, raised by the game as runs progress
   private timer: number | null = null;
   bossMode = false;
@@ -146,8 +148,17 @@ export class Audio {
     voice.start(c.currentTime + 0.22);
   }
 
-  shoot(weapon: string) {
+  shoot(weapon: WeaponId, evolved = false) {
     if (!this.gate('shoot-' + weapon, 0.07)) return;
+    // Evolved fire keeps the base attack and gains a short, weapon-specific overtone.
+    if (evolved && this.gate('harmonic-' + weapon, 0.14)) {
+      const pitch = EVOLVED_PITCH[weapon];
+      this.tone(pitch, 0.13, 'triangle', 0.085, pitch * 1.52);
+      if (weapon === 'pistol') {
+        this.tone(280, 0.065, 'sawtooth', 0.045, 1600);
+        this.noiseHit(0.08, 0.09, 'highpass', 3100, 0.045);
+      }
+    }
     switch (weapon) {
       case 'pistol':
         this.tone(980, 0.07, 'square', 0.05, 420);
@@ -255,15 +266,36 @@ export class Audio {
     });
   }
 
+  victory() {
+    if (!this.gate('win', 1)) return;
+    [330, 440, 554, 659, 880].forEach((hz, i) => {
+      this.tone(hz, 0.65, 'triangle', 0.22, undefined, i * 0.11);
+      this.tone(hz / 2, 0.65, 'sine', 0.09, undefined, i * 0.11);
+    });
+  }
+
+  eliteDown() {
+    if (!this.gate('elite', 0.35)) return;
+    this.tone(155, 0.38, 'sine', 0.38, 42);
+    this.noiseHit(0.25, 0.19, 'lowpass', 600);
+    this.tone(660, 0.22, 'triangle', 0.12, 990, 0.1);
+  }
+
   warn() {
     if (!this.gate('warn', 1)) return;
+    this.noiseHit(0.33, 0.14, 'bandpass', 2300);
+    this.noiseHit(0.18, 0.07, 'highpass', 2900, 0.17);
     for (let i = 0; i < 3; i++) {
       this.tone(440, 0.22, 'sawtooth', 0.06, 660, i * 0.28);
     }
   }
 
-  bossRoar() {
+  bossRoar(kind?: BossKind) {
     if (!this.gate('roar', 1)) return;
+    if (kind) {
+      const motif = { warden: [110, 110, 82], hive: [349, 370, 233], colossus: [82, 62, 55], broadcaster: [660, 440, 495, 330] };
+      motif[kind].forEach((f, i) => this.tone(f, 0.39, 'triangle', 0.21, f * 0.98, i * 0.19));
+    }
     this.tone(70, 1.4, 'sawtooth', 0.2, 40);
     this.noiseHit(1.2, 0.2, 'lowpass', 300);
   }
@@ -311,6 +343,9 @@ export class Audio {
     const root = prog[bar][0];
     const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
     const bus = this.musicBus;
+    if (this.danger > 0 && (i % 8 === 0 || i % 8 === 2)) {
+      this.tone(99, 0.16, 'sine', this.danger * 0.32, 47, when, bus);
+    }
     // kick: 4 on the floor + pickup
     if (i % 4 === 0 || (i === 14 && bar % 2 === 1)) {
       this.tone(150, 0.22, 'sine', 0.55, 40, when, bus);
@@ -338,5 +373,10 @@ export class Audio {
     }
   }
 }
+
+const EVOLVED_PITCH: Record<WeaponId, number> = {
+  pistol: 880, smg: 660, mg: 165, flamer: 110, bazooka: 82, blades: 494, arc: 1320,
+  frag: 147, field: 220, disc: 740, napalm: 196, drill: 370, cleaver: 247,
+};
 
 export const audio = new Audio();

@@ -2,6 +2,7 @@ import { isGun } from '../sim/data';
 import type { Game } from '../sim/game';
 import type { Enemy, Pickup } from '../sim/types';
 import { bladePositions, bladesActive, weaponStats } from '../sim/weapons';
+import { combatCues } from './combatCues';
 import { transmitter } from './transmitter';
 import { BOSS_DRAW, drawHero, SIGNAL } from './art';
 import { Fx } from './fx';
@@ -149,9 +150,10 @@ export class Renderer {
     this.drawCage(ctx, true);
     this.drawProjectiles(ctx);
     this.drawEnemyShots(ctx);
-    this.fx.drawParticles(ctx, this.sprites);
+    this.fx.drawParticles(ctx, this.sprites, !!g.telegraphs.length);
     this.drawPlayerBar(ctx);
-    this.fx.drawFloaters(ctx);
+    this.fx.drawFloaters(ctx, g);
+    combatCues(ctx, g, (x, y) => ({ x, y }));
     this.drawGuide(ctx, halfW, halfH);
 
     // screen space
@@ -350,7 +352,7 @@ export class Renderer {
           const tw = 0.75 + 0.25 * Math.sin(t * 6 + p.x * 0.37 + p.y * 0.21);
           const y = p.y + Math.sin(t * 3 + p.x) * 0.8;
           ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = 0.75 * tw;
+          ctx.globalAlpha = (this.game.boss ? 0.18 : 0.75) * tw;
           const gl = this.sprites.glow(col);
           ctx.drawImage(gl, p.x - s * 2.6, y - s * 2.6, s * 5.2, s * 5.2);
           ctx.globalAlpha = 1;
