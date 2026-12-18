@@ -14,6 +14,7 @@ export function transmitter(ctx: CanvasRenderingContext2D, g: Game, project: Gro
   const color = defend ? '#ffcf58' : '#68faff';
   const x = Math.max(64, Math.min(w - 64, p.x));
   const y = Math.max(123, Math.min(h - 46, p.y));
+  const near = Math.hypot(g.px - d.x, g.py - d.y) < 60;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
@@ -27,16 +28,17 @@ export function transmitter(ctx: CanvasRenderingContext2D, g: Game, project: Gro
   ctx.stroke();
   ctx.translate(x, y);
   ctx.fillStyle = '#071521ed';
-  ctx.fillRect(-57, -49, 114, 19);
+  const top = near ? -83 : -49;
+  ctx.fillRect(-57, top, 114, 19);
   ctx.fillStyle = color;
   ctx.textAlign = 'center';
   ctx.font = 'bold 11px sans-serif';
-  ctx.fillText(label + ' · ' + Math.ceil(seconds) + 's', 0, -36);
+  ctx.fillText(label + ' · ' + Math.ceil(seconds) + 's', 0, top + 13);
   if (x !== p.x || y !== p.y) {
     ctx.rotate(Math.atan2(p.y - y, p.x - x));
     ctx.beginPath();
     ctx.moveTo(9, 0); ctx.lineTo(-5, -6); ctx.lineTo(-5, 6); ctx.fill();
-  } else {
+  } else if (!near) {
     ctx.fillRect(-1.5, -13, 3, 16);
     ctx.fillRect(-6, 2, 12, 3);
     for (const direction of [0, Math.PI]) {

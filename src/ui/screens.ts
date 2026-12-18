@@ -320,8 +320,8 @@ export function welcomeBackModal(hours: number, gold: number, scrap: number, onC
 }
 
 export function settingsModal(
-  s: { sfx: boolean; music: boolean; haptics: boolean; controls?: string; autoBonus?: boolean },
-  onToggle: (k: 'sfx' | 'music' | 'haptics' | 'autoBonus') => void,
+  s: { sfx: boolean; music: boolean; haptics: boolean; controls?: string; autoBonus?: boolean; damageNumbers?: boolean },
+  onToggle: (k: 'sfx' | 'music' | 'haptics' | 'autoBonus' | 'damageNumbers') => void,
   onReset: () => void,
   onClose: () => void,
   onControls: (m: 'drag' | 'left' | 'right') => void = () => {},
@@ -330,7 +330,7 @@ export function settingsModal(
   stats?: { on: boolean; toggle: () => void },
   reminders?: { on: boolean; native: boolean; toggle: () => Promise<boolean> },
 ) {
-  const toggle = (label: string, key: 'sfx' | 'music' | 'haptics' | 'autoBonus') => {
+  const toggle = (label: string, key: 'sfx' | 'music' | 'haptics' | 'autoBonus' | 'damageNumbers') => {
     const sw = h('span.sw' + (s[key] ? '.on' : ''));
     return h('button.toggle', { onclick: () => (onToggle(key), sw.classList.toggle('on')) }, label, sw);
   };
@@ -354,6 +354,7 @@ export function settingsModal(
       toggle('Sound effects', 'sfx'),
       toggle('Music', 'music'),
       toggle('Vibration', 'haptics'),
+      toggle('Damage numbers', 'damageNumbers'),
       toggle('Auto bonus · heal below 70%, else gold', 'autoBonus'),
       graphics
         ? h('button.toggle', { onclick: graphics.toggle }, h('span', { style: { textAlign: 'left' } }, '3D graphics', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, graphics.on3d ? 'On · turn off for the classic 2D art' : 'Off · classic 2D art')), h('span.sw' + (graphics.on3d ? '.on' : '')))

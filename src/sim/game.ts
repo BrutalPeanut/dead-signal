@@ -116,6 +116,7 @@ export class Game {
   xpNeed = xpToNext(1);
   pendingLevels = 0;
   autoBonus = false;
+  damageNumbers = true;
   rerolls: number;
   revives: number;
   aim = 0; // facing angle of player's gun
@@ -743,7 +744,8 @@ export class Game {
     e.hp -= v;
     e.flash = 0.09;
     if (kb > 0 && e.mass < 30) {
-      const kk = kb / e.mass;
+      // Critical impacts give a short, directional shove. Keep boss and heavy mass limits.
+      const kk = kb * (crit ? 1.35 : 1) / e.mass;
       e.kx += kbx * kk;
       e.ky += kby * kk;
     }

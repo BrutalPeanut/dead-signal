@@ -471,7 +471,7 @@ export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () 
   const el = panel ?? h('div.modal.lvlup');
   el.classList.remove('fit1', 'fit2', 'fit3');
   el.replaceChildren(
-    h('h2', { style: { color: '#5ef2ff', textShadow: '0 0 20px rgba(94,242,255,.6)' } }, g.pendingLevels ? `LEVEL UP · ${g.pendingLevels + 1} picks left` : 'LEVEL UP'),
+    h('h2', { style: { color: '#5ef2ff', textShadow: '0 0 20px rgba(94,242,255,.6)' } }, g.pendingLevels ? `${g.pendingLevels + 1} PICKS LEFT` : 'LEVEL UP'),
     tip
       ? (() => {
           const box: HTMLElement = h(
