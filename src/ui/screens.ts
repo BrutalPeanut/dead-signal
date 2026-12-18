@@ -35,6 +35,28 @@ import { feedbackHref, rateUrl, shareGame } from '../support';
 import { coin, controlsPicker, docLink, fmtNum, fmtTime, h, toast } from './dom';
 import { nativePrivacyOptions, showNativePrivacyOptions } from '../native';
 
+export function remainingTime(seconds: number) {
+  return seconds > 0 && seconds < 1 ? 'Less than a second' : fmtTime(Math.ceil(seconds));
+}
+
+export function damageRows(damage: RunResult['damage']) {
+  const rows = Object.entries(damage ?? {}).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+  const total = rows.reduce((sum, [, amount]) => sum + amount, 0);
+  return rows.map(([id, value]) => {
+    const name = WEAPONS[id as keyof typeof WEAPONS]?.name ?? (id === 'emp' ? 'EMP' : 'Other');
+    return { name, amount: Math.round(value).toLocaleString(), share: Math.round(100 * value / total) };
+  });
+}
+
+function buildSummary(r: RunResult) {
+  const rows = damageRows(r.damage);
+  if (!rows.length) return null;
+  return h('details.build-report',
+    h('summary', `Top damage · ${rows[0].name} ${rows[0].share}%`),
+    rows.map(row => h('div', h('span', row.name), h('b', `${row.amount} · ${row.share}%`))),
+    r.nextEvolution ? h('p', 'Try next run · ' + r.nextEvolution) : null);
+}
+
 export function resultsModal(
   r: RunResult,
   rw: RunRewards,
@@ -44,6 +66,7 @@ export function resultsModal(
   onPowerUp: () => void = onContinue,
   onDoubleAd?: () => Promise<boolean>,
   onGunInfo?: (id: string) => void,
+  retry?: () => void,
 ) {
   const title = rw.mode === 'endless' ? (rw.newBest ? 'NEW RECORD' : resultTitle(r)) : rw.mode === 'daily' ? (r.won ? 'CHALLENGE CLEARED' : 'CHALLENGE OVER') : r.won ? 'SECTOR CLEARED' : resultTitle(r);
   const color = r.won || (rw.mode === 'endless' && rw.newBest) ? '#43ffa4' : '#ff3b5c';
@@ -96,9 +119,10 @@ export function resultsModal(
     next = nt ? `${(nt.score - (r.score ?? 0)).toLocaleString()} points from ${nt.name}. Same run all day — try again!` : 'Gold tier! Come back tomorrow for a new challenge.';
   } else if (rw.mode === 'endless') next = rw.newBest ? 'New personal best!' : `Best score ${rw.prevBest.toLocaleString()}. Push a little further!`;
   else if (r.won) next = rw.unlockedSector ? 'Next sector unlocked. Keep the streak going!' : 'Cleared again. Push your score higher!';
-  else if (r.time < S1) next = `${fmtTime(S1 - r.time)} short of your first star. ${powerUp ? 'Go again!' : 'Upgrade in the Armory, then go again!'}`;
-  else if (r.time < S2) next = `${fmtTime(S2 - r.time)} short of the ${fmtTime(S2).replace(/^0/, '')} star!`;
-  else next = `So close: ${fmtTime(LEN - r.time)} from clearing the sector!`;
+  else if (r.bossLeft && !r.retreated) next = `${r.bossLeft.name} · ${r.bossLeft.percent}% HP left`;
+  else if (r.time < S1) next = `${remainingTime(S1 - r.time)} short of your first star. ${powerUp ? 'Go again!' : 'Upgrade in the Armory, then go again!'}`;
+  else if (r.time < S2) next = `${remainingTime(S2 - r.time)} short of the ${fmtTime(S2).replace(/^0/, '')} star!`;
+  else next = r.time >= LEN ? 'Defeat the final boss to clear the sector.' : `${remainingTime(LEN - r.time)} until the final boss.`;
   if (rw.levelsGained) next += ` Account level up!`;
   if (rw.newCharacter) next += ` New courier unlocked: ${rw.newCharacter}! (Armory)`;
   if (rw.newLoadout) next += ` ${rw.newLoadout}`;
@@ -123,11 +147,22 @@ export function resultsModal(
       : null,
     h(
       'div.stats',
-      h('div', h('b', fmtTime(r.time)), h('span', 'Survived')),
+      h('div', h('b', fmtTime(r.elapsed ?? r.time)), h('span', 'Survived')),
       h('div', h('b', fmtNum(r.kills)), h('span', 'Kills')),
       h('div', h('b', r.level), h('span', 'Level')),
     ),
+    buildSummary(r),
     h('div.rewards', rewards),
+    h('div.next-goal', next),
+    (() => {
+      if (r.retreated && !r.won) return h('div.death-tip', h('small', 'You retreated'), h('span', 'Everything you earned this run is kept.'));
+      const tip = r.won ? null : deathTip(r.killedBy, r.killedByBoss);
+      return tip ? h('div.death-tip', h('small', `Downed by ${tip[0]}`), h('span', tip[1])) : null;
+    })(),
+    retry ? h('div.retry-row',
+      h('button.btn.primary', { onclick: retry }, 'Retry sector'),
+      powerUp ? h('button.btn.cyan', { onclick: onPowerUp }, 'Power up') : null) : null,
+    powerUp && retry ? h('div.rp-hint', powerUp) : null,
     onDoubleAd && rw.gold > 0
       ? (() => {
           const btn = h('button.btn.cyan.ad-btn', { style: { margin: '8px auto 0' } }, h('span.ad-play', '▶'), `${adWord()} · Double rewards (+${fmtNum(rw.gold)} gold${rw.scrap ? `, +${rw.scrap} scrap` : ''})`) as HTMLButtonElement;
@@ -143,12 +178,7 @@ export function resultsModal(
           return h('div', { style: { textAlign: 'center' } }, btn);
         })()
       : null,
-    h('div.next-goal', next),
-    (() => {
-      if (r.retreated && !r.won) return h('div.death-tip', h('small', 'You retreated'), h('span', 'Everything you earned this run is kept.'));
-      const tip = r.won ? null : deathTip(r.killedBy, r.killedByBoss);
-      return tip ? h('div.death-tip', h('small', `Downed by ${tip[0]}`), h('span', tip[1])) : null;
-    })(),
+    retry ? h('button.btn.ghost.small', { onclick: onContinue }, 'Continue') :
     powerUp
       ? h(
           'div.res-powerup',
@@ -290,8 +320,8 @@ export function welcomeBackModal(hours: number, gold: number, scrap: number, onC
 }
 
 export function settingsModal(
-  s: { sfx: boolean; music: boolean; haptics: boolean; controls?: string },
-  onToggle: (k: 'sfx' | 'music' | 'haptics') => void,
+  s: { sfx: boolean; music: boolean; haptics: boolean; controls?: string; autoBonus?: boolean },
+  onToggle: (k: 'sfx' | 'music' | 'haptics' | 'autoBonus') => void,
   onReset: () => void,
   onClose: () => void,
   onControls: (m: 'drag' | 'left' | 'right') => void = () => {},
@@ -300,7 +330,7 @@ export function settingsModal(
   stats?: { on: boolean; toggle: () => void },
   reminders?: { on: boolean; native: boolean; toggle: () => Promise<boolean> },
 ) {
-  const toggle = (label: string, key: 'sfx' | 'music' | 'haptics') => {
+  const toggle = (label: string, key: 'sfx' | 'music' | 'haptics' | 'autoBonus') => {
     const sw = h('span.sw' + (s[key] ? '.on' : ''));
     return h('button.toggle', { onclick: () => (onToggle(key), sw.classList.toggle('on')) }, label, sw);
   };
@@ -324,6 +354,7 @@ export function settingsModal(
       toggle('Sound effects', 'sfx'),
       toggle('Music', 'music'),
       toggle('Vibration', 'haptics'),
+      toggle('Auto bonus · heal below 70%, else gold', 'autoBonus'),
       graphics
         ? h('button.toggle', { onclick: graphics.toggle }, h('span', { style: { textAlign: 'left' } }, '3D graphics', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, graphics.on3d ? 'On · turn off for the classic 2D art' : 'Off · classic 2D art')), h('span.sw' + (graphics.on3d ? '.on' : '')))
         : null,
