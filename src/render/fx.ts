@@ -89,6 +89,12 @@ export class Fx {
   hurtPulse = 0;
   levelPulse = 0;
 
+  reset() {
+    this.floaters.length = this.parts.length = this.decals.length = 0;
+    this.arcs.length = this.slashes.length = this.banners.length = 0;
+    this.shake = this.flash = this.hurtPulse = this.levelPulse = 0;
+  }
+
   private add(p: Partial<Particle> & { k: PK; x: number; y: number }) {
     if (this.parts.length > 1400) return;
     this.parts.push({ vx: 0, vy: 0, life: 0.4, size: 3, color: '#fff', drag: 4, ...p, max: p.life ?? 0.4 });
@@ -103,15 +109,19 @@ export class Fx {
   }
 
   consume(events: FxEvent[], g: Game) {
-    let dmgBudget = 14; // cap new damage numbers per frame so the screen stays readable
+    const crowded = g.enemies.length >= 75 || g.telegraphs.length > 0;
+    let dmgBudget = crowded ? 3 : 9;
     for (const e of events) {
       switch (e.t) {
         case 'hit':
           if (this.parts.length < 900) this.burst(e.x, e.y, 2, e.color, 120, PK.Spark, 0.18, 1.6);
           break;
         case 'dmg':
-          if (dmgBudget-- > 0 && this.floaters.length < 70)
+          if (g.damageNumbers && dmgBudget > 0 && this.floaters.length < (crowded ? 18 : 42) &&
+              (e.crit || !this.floaters.some(f => Math.abs(f.x - e.x) < 26 && Math.abs(f.y - e.y) < 14))) {
+            dmgBudget--;
             this.floaters.push({ x: e.x + (Math.random() - 0.5) * 8, y: e.y, v: fmt(e.v), crit: e.crit, life: e.crit ? 0.8 : 0.55 });
+          }
           break;
         case 'death': {
           const c = GOO[e.kind] ?? '#6b2350';
@@ -131,6 +141,8 @@ export class Fx {
           this.burst(e.x, e.y, big ? 22 : 7, c, big ? 220 : 130, PK.Goo, 0.45, big ? 4 : 2.6);
           this.burst(e.x, e.y - 6, big ? 8 : 3, '#3a2a35', 160, PK.Chunk, 0.5, 2.4);
           if (e.elite) {
+            this.shake = Math.max(this.shake, 6);
+            this.add({ k: PK.Ring, x: e.x, y: e.y, size: 104, life: 0.6, color: '#ff8643' });
             this.burst(e.x, e.y, 26, '#ffd34d', 260, PK.Spark, 0.6, 2.5);
             this.add({ k: PK.Ring, x: e.x, y: e.y, size: 70, life: 0.45, color: '#ffd34d' });
           }
@@ -177,6 +189,8 @@ export class Fx {
           this.burst(g.px, g.py, 16, '#43ffa4', 120, PK.Spark, 0.6, 2.2);
           break;
         case 'evolve':
+          this.add({ k: PK.Ring, x: g.px, y: g.py, size: 112, life: 0.6, color: WEAPONS[e.weapon].color });
+          this.burst(g.px, g.py, 28, WEAPONS[e.weapon].color, 220, PK.Spark, 0.55, 2.2);
           this.flash = 0.35;
           this.flashColor = WEAPONS[e.weapon].color;
           this.banners.push({ text: 'EVOLVED', sub: WEAPONS[e.weapon].evoName, color: WEAPONS[e.weapon].color, t: 2.6 });
@@ -255,7 +269,7 @@ export class Fx {
     ctx.globalAlpha = 1;
   }
 
-  drawParticles(ctx: CanvasRenderingContext2D, sprites: SpriteCache) {
+  drawParticles(ctx: CanvasRenderingContext2D, sprites: SpriteCache, danger = false) {
     // non-additive first
     for (const p of this.parts) {
       const a = Math.max(0, p.life / p.max);
@@ -293,7 +307,7 @@ export class Fx {
         ctx.arc(p.x, p.y, Math.max(0, p.size * (1 - a * a)), 0, Math.PI * 2);
         ctx.stroke();
       } else if (p.k === PK.Flash) {
-        ctx.globalAlpha = a;
+        ctx.globalAlpha = danger ? a * 0.22 : a;
         const g = sprites.glow(p.color);
         const s = p.size * 2.6;
         ctx.drawImage(g, p.x - s, p.y - s, s * 2, s * 2);
@@ -333,14 +347,14 @@ export class Fx {
     ctx.globalAlpha = 1;
   }
 
-  drawFloaters(ctx: CanvasRenderingContext2D) {
+  drawFloaters(ctx: CanvasRenderingContext2D, g: Game) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     for (const f of this.floaters) {
       const a = Math.min(1, f.life * 4);
       const pop = f.crit ? 1 + Math.max(0, f.life - 0.6) * 3 : 1;
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = Math.hypot(f.x - g.px, f.y - g.py) < 35 ? a * 0.18 : a;
       ctx.font = `800 ${(f.crit ? 13 : 9) * pop}px "Chakra Petch", system-ui, sans-serif`;
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(10,6,12,0.9)';

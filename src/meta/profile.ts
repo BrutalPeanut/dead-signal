@@ -70,6 +70,7 @@ export interface Settings {
   graphics?: '3d' | '2d';
   /** Game speed during runs (the 1×/2× button next to pause). */
   speed?: 1 | 2;
+  autoBonus?: boolean;
   /** Anonymous gameplay stats. Unset = on, unless the browser sends a do-not-track signal. */
   stats?: boolean;
 }
@@ -184,7 +185,7 @@ function fresh(): SaveData {
     tracks: { atk: 0, hp: 0, def: 0, heal: 0 },
     relayAt: Date.now(),
     lastDaily: '',
-    settings: { sfx: true, music: true, haptics: true, damageNumbers: true, controls: 'drag' },
+    settings: { sfx: true, music: true, haptics: true, damageNumbers: true, autoBonus: false, controls: 'drag' },
     stats: { runs: 0, kills: 0, bossKills: 0, wins: 0 },
     seenIntro: false,
     uidSeq: 3,
@@ -211,7 +212,7 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (d.streak && !(Number.isInteger(d.streak.sector) && Number.isInteger(d.streak.losses))) delete d.streak;
   if (d.shop !== undefined) d.shop = cleanShop(d.shop);
   if (!d.shop) delete d.shop;
-  return { ...f, ...d, settings: { ...f.settings, ...d.settings }, starClaims: d.starClaims ?? {}, bestScore: d.bestScore ?? {}, login: d.login ?? freshLogin(), daily: d.daily ?? f.daily, endless: d.endless ?? f.endless, character: d.character ?? 'courier', online: { ...(d.online ?? f.online), blocked: Array.isArray(d.online?.blocked) ? d.online!.blocked.filter((t) => typeof t === 'string').slice(-500) : [] }, pass: d.pass ?? f.pass };
+  return { ...f, ...d, settings: { ...f.settings, ...d.settings, autoBonus: d.settings?.autoBonus === true }, starClaims: d.starClaims ?? {}, bestScore: d.bestScore ?? {}, login: d.login ?? freshLogin(), daily: d.daily ?? f.daily, endless: d.endless ?? f.endless, character: d.character ?? 'courier', online: { ...(d.online ?? f.online), blocked: Array.isArray(d.online?.blocked) ? d.online!.blocked.filter((t) => typeof t === 'string').slice(-500) : [] }, pass: d.pass ?? f.pass };
 }
 
 function cleanShop(raw: unknown): SaveData['shop'] {

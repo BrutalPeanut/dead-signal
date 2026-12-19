@@ -22,6 +22,7 @@ export function updateBoss(g: Game, b: Enemy, dt: number) {
     if (Math.abs(dx) > 4) b.face = dx < 0 ? -1 : 1;
   };
 
+  if (b.exposed) b.exposed = Math.max(0, b.exposed - dt);
   switch (b.boss) {
     case 'warden':
       warden(g, b, dt, chase);
@@ -65,6 +66,7 @@ function warden(g: Game, b: Enemy, dt: number, chase: (m?: number) => void) {
       if (b.stateT <= 0) {
         b.state = 2;
         b.stateT = 0.55;
+        b.chargeHit = false;
         g.fx.push({ t: 'shake', amt: 4 });
       }
       break;
@@ -72,6 +74,14 @@ function warden(g: Game, b: Enemy, dt: number, chase: (m?: number) => void) {
       b.x += Math.cos(b.aimA) * 640 * dt;
       b.y += Math.sin(b.aimA) * 640 * dt;
       b.anim += dt * 10;
+      if (Math.hypot(b.x - g.px, b.y - g.py) < b.r + 10) b.chargeHit = true;
+      if (g.cage && !b.chargeHit && Math.hypot(b.x - g.cage.x, b.y - g.cage.y) >= g.cage.r - b.r * 0.6) {
+        b.exposed = 1.6;
+        b.state = 3;
+        b.stateT = b.exposed;
+        g.fx.push({ t: 'toast', text: 'Back exposed · +75% damage', color: '#ffd34d' });
+        break;
+      }
       if (b.stateT <= 0) {
         b.state = 3;
         b.stateT = 0.85;

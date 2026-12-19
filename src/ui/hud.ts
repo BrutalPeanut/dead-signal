@@ -139,6 +139,7 @@ export class Hud {
     this.runMarks[1].querySelector('small')!.textContent = fmtTime(s2).replace(/^0/, '');
     this.el.classList.toggle('m-daily', mode === 'daily');
     this.el.classList.toggle('m-endless', mode === 'endless');
+    delete this.cache.ot;
     this.timerSub.textContent = mode === 'endless' ? (best > 0 ? ` BEST ${fmtTime(best)}` : '') : ` / ${fmtTime(len)}`;
     this.dailyBest = bestScore;
     this.endlessBest = mode === 'endless' ? best : 0;
@@ -168,7 +169,9 @@ export class Hud {
     this.set('sc', this.score, g.score().toLocaleString());
     this.xpFill.style.width = `${Math.min(100, (g.xp / g.xpNeed) * 100).toFixed(1)}%`;
     this.set('lvl', this.lvl, `LV ${g.level}`);
-    this.set('t', this.timer, fmtTime(this.mode === 'endless' ? g.time : Math.min(g.time, this.len)));
+    const overtime = this.mode !== 'endless' && g.time >= this.len;
+    this.set('t', this.timer, overtime ? '+' + fmtTime(g.time - this.len) : fmtTime(g.time));
+    if (overtime) this.set('ot', this.timerSub, ' OT');
     this.set('k', this.kills, fmtNum(g.kills));
     if (!this.beatShown && ((this.mode === 'daily' && this.dailyBest > 0 && g.score() > this.dailyBest) || (this.mode === 'endless' && this.endlessBest > 30 && g.time > this.endlessBest))) {
       this.beatShown = true;
@@ -184,7 +187,7 @@ export class Hud {
 
     if (g.boss) {
       this.boss.classList.add('on');
-      this.set('bn', this.bossName, BOSSES[g.boss.boss!].name.toUpperCase());
+      this.set('bn', this.bossName, g.boss.exposed ? 'BACK EXPOSED' : BOSSES[g.boss.boss!].name.toUpperCase());
       this.bossFill.style.width = `${Math.max(0, (g.boss.hp / g.boss.maxHp) * 100).toFixed(1)}%`;
     } else this.boss.classList.remove('on');
 
@@ -447,7 +450,7 @@ function ctag(g: Game, o: Offer) {
   return h('span.ctag.misc', 'BONUS');
 }
 
-export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () => void, tip?: string, onCloseTip?: () => void, onAdReroll?: () => Promise<boolean>, simple = false) {
+export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () => void, tip?: string, onCloseTip?: () => void, onAdReroll?: () => Promise<boolean>, simple = false, panel?: HTMLElement) {
   // out of rerolls: offer one for a rewarded ad (opt-in, the run is already paused here)
   const adLeft = AD_REROLL_MAX - g.adRerolls;
   let adBtn: HTMLButtonElement | null = null;
@@ -465,9 +468,10 @@ export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () 
     'div.cards',
     g.offers.map((o, i) => offerCard(g, o, () => onPick(i), o.type === 'weapon' || o.type === 'passive' ? () => info(o.type as 'weapon' | 'passive', o.id, o.level) : undefined, simple)),
   );
-  const el = h(
-    'div.modal.lvlup',
-    h('h2', { style: { color: '#5ef2ff', textShadow: '0 0 20px rgba(94,242,255,.6)' } }, 'LEVEL UP'),
+  const el = panel ?? h('div.modal.lvlup');
+  el.classList.remove('fit1', 'fit2', 'fit3');
+  el.replaceChildren(
+    h('h2', { style: { color: '#5ef2ff', textShadow: '0 0 20px rgba(94,242,255,.6)' } }, g.pendingLevels ? `${g.pendingLevels + 1} PICKS LEFT` : 'LEVEL UP'),
     tip
       ? (() => {
           const box: HTMLElement = h(
@@ -501,7 +505,7 @@ export function levelUpModal(g: Game, onPick: (i: number) => void, onReroll: () 
   // for held keys, and for a moment after the screen opens so a key already down can't pick.
   const opened = performance.now();
   const onKey = (e: KeyboardEvent) => {
-    if (!el.isConnected) return window.removeEventListener('keydown', onKey);
+    if (!cards.isConnected) return window.removeEventListener('keydown', onKey);
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || performance.now() - opened < 300) return;
     if (document.querySelector('.si-wrap')) return;
     const n = Number(e.key);
@@ -564,6 +568,7 @@ export function chestModal(g: Game, onClose: () => void) {
     h('div.chest-box', h('div.lid')),
     h('h2', { style: { color: '#ffd34d' } }, c.big ? 'BOSS CACHE' : 'SUPPLY CHEST'),
     h('div.sub', c.evolutions.length ? 'Your gear transformed.' : 'Free upgrades.'),
+    c.preview ? h('div.sub', 'Bonus · 8s Railstorm preview. Earn it with Pulse Pistol Lv 5 + Targeting Chip + chest.') : null,
     h('div.cards', items),
     h('div.actions', h('button.btn.primary', { onclick: onClose }, 'Collect')),
   );

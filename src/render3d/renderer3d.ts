@@ -568,7 +568,7 @@ export class Renderer3D {
           }
           break;
         case 'explode':
-          this.flashLight(e.x, e.y, e.r * 2.4, e.color, 0.5, 0.3);
+          this.flashLight(e.x, e.y, e.r * 2.4, e.color, g.telegraphs.length ? 0.12 : 0.5, 0.3);
           break;
         case 'bossDown':
           this.bossDownAt = true;
@@ -855,10 +855,10 @@ export class Renderer3D {
           this.q.setFromEuler(this.e3.set(0, t * 2 + p.x, 0));
           this.m4.compose(this.v3.set(p.x, y, p.y), this.q, this.s3.set(s, s, s));
           this.gemMesh.setMatrixAt(gems, this.m4);
-          this.gemMesh.setColorAt(gems, this.tmpCol.set(tierCol[tier]));
+          this.gemMesh.setColorAt(gems, this.tmpCol.set(tierCol[tier]).multiplyScalar(g.boss ? 0.6 : 1));
           gems++;
-          this.glowAdd.add(p.x, y, p.y, s * 5.2, rgbC(tierCol[tier]), 0.75 * tw);
-          this.light(p.x, p.y, s * 3.4, rgbC(tierCol[tier]), 0.14);
+          this.glowAdd.add(p.x, y, p.y, s * 5.2, rgbC(tierCol[tier]), (g.boss ? 0.16 : 0.75) * tw);
+          if (!g.boss) this.light(p.x, p.y, s * 3.4, rgbC(tierCol[tier]), 0.14);
           break;
         }
         case 'gold': {
@@ -1500,7 +1500,7 @@ export class Renderer3D {
           break;
         }
         case PK_FLASH:
-          this.glowAdd.add(p.x, 14, p.y, p.size * 5.2, c, a);
+          this.glowAdd.add(p.x, 14, p.y, p.size * 5.2, c, this.game.telegraphs.length ? a * 0.22 : a);
           break;
       }
     }

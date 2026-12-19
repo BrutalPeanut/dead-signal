@@ -165,6 +165,7 @@ class App {
   private readonly bootAt = performance.now();
   private probe = { frames: 0, ms: 0, done: false };
   private endT = -1;
+  private hitStop = 0;
 
   /** Real frame time spent in live runs, for the run_end frame-rate figure. */
   private runFrames = 0;
@@ -344,6 +345,7 @@ class App {
     const g = new Game({ ...getChapter(sector), hpMul: 1, dmgMul: 1 }, base, Math.floor(Math.random() * 1e9));
     // fast-forward a bit so the screen is busy
     g.time = 30;
+    g.allowDistress = false;
     return g;
   }
 
@@ -501,6 +503,7 @@ class App {
     this.runMode = mode;
     this.mode = 'run';
     this.endT = -1;
+    this.hitStop = 0;
     this.tutorialOn = false;
     this.tutorial.reset();
     this.hud.el.classList.toggle('pad', this.input.mode !== 'drag');
@@ -537,6 +540,8 @@ class App {
     this.speedOk = !adsOn() || this.profile.speedActive();
     this.hud.setSpeed(this.speed, !this.tutorialOn, this.speedOk);
     this.game.adRevive = adsOn();
+    this.game.damageNumbers = this.profile.data.settings.damageNumbers;
+    this.game.autoBonus = !!this.profile.data.settings.autoBonus;
     this.runFrames = this.runMs = 0;
     this.retreated = false;
     this.stats.track('run_start', { s: sector, m: mode, d: { gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
@@ -545,9 +550,7 @@ class App {
     if (this.ftue) this.stats.feature('ftue:start');
     else if (runsBefore === 1) this.stats.feature('ftue:run2');
     this.renderer.setGame(this.game);
-    this.renderer.fx.parts.length = 0;
-    this.renderer.fx.decals.length = 0;
-    this.renderer.fx.banners.length = 0;
+    this.renderer.fx.reset();
     this.renderer.fx.banners.push({ text: title, sub, color: mode === 'daily' ? '#ffd34d' : '#5ef2ff', t: 2.6 });
     this.hub.el.remove();
     this.hub.closeModal();
@@ -556,6 +559,7 @@ class App {
     this.input.moved = false;
     audio.bossMode = false;
     audio.intensity = 0;
+    audio.danger = 0;
   }
 
   /** Say which drops replaced weaker gear on their own, so a stronger courier is no mystery. */
@@ -650,6 +654,7 @@ class App {
     this.renderer.setGame(this.game);
     audio.bossMode = false;
     audio.intensity = 0.2;
+    audio.danger = 0;
     setTimeout(() => this.mode === 'hub' && this.hub.maybeCalendar(), 500);
     // one ask per return to the lobby, at most: offers first, then the rating ask (wins only), then reminders
     const won = this.lastWon;
@@ -1125,6 +1130,10 @@ class App {
   }
 
   private showModal(el: HTMLElement, key: string) {
+    if (this.modal === el) {
+      this.modalFor = key;
+      return;
+    }
     this.closeModal();
     this.modal = el;
     this.modalFor = key;
@@ -1160,6 +1169,10 @@ class App {
         r: this.renderer instanceof Renderer3D ? '3d' : '2d',
         speed: this.speed,
         power: this.profile.power(),
+        distress: g.distress?.phase,
+        combatSeconds: Math.round(g.time),
+        bossSeconds: [...g.bossDurations, ...(g.boss ? [g.time - g.bossStartedAt] : [])].map(Math.round),
+        bossHpPct: g.boss ? Math.ceil(100 * g.boss.hp / g.boss.maxHp) : undefined,
       },
     });
     if (this.ftue) this.stats.feature('ftue:' + ftueEnd(r.won, this.retreated), { t: Math.round(r.time) });
@@ -1187,12 +1200,21 @@ class App {
     // After a first clear, land on the newly unlocked sector, ready to go.
     const goNext = rw.unlockedSector;
     this.lastWon = r.won;
+    this.hud.el.remove();
     const coach = !r.won ? this.profile.coach() : null;
     this.showModal(
-      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true)),
+      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
+        !r.won && !r.retreated && mode === 'campaign' ? () => {
+          if (this.game !== g || this.modalFor !== 'results') return;
+          this.closeModal();
+          this.paused = false;
+          this.acc = 0;
+          this.last = performance.now();
+          this.startRun(this.sector, mode);
+        } : undefined),
       'results',
     );
-    if (r.won) audio.evolve();
+    if (r.won) audio.victory();
     if (mode !== 'campaign') {
       const label = mode === 'daily' ? "today's board" : 'the Endless board';
       this.profile.postScore(mode, r.score ?? 0, r.time).then((rank) => {
@@ -1208,7 +1230,7 @@ class App {
     if (this.paused) return;
     switch (g.state) {
       case 'levelup': {
-        const key = 'lvl' + g.level + ':' + g.offers.map((o) => (o as any).id ?? o.type).join() + g.rerolls + ':' + g.adRerolls;
+        const key = 'lvl' + g.level + ':' + g.pendingLevels + ':' + g.offers.map((o) => (o as any).id ?? o.type).join() + g.rerolls + ':' + g.adRerolls;
         if (this.modalFor !== key) {
           this.input.release();
           this.showModal(
@@ -1219,6 +1241,7 @@ class App {
                 haptic(10);
                 g.choose(i);
                 if (g.state === 'play') this.closeModal();
+                else this.syncRunUi();
               },
               () => {
                 if (g.reroll()) audio.click();
@@ -1234,6 +1257,7 @@ class App {
                 : undefined,
               // a new player's first pick: no pairing lines yet, those come with the next tip
               this.tutorialOn && g.level <= 2,
+              this.modal?.classList.contains('lvlup') ? this.modal : undefined,
             ),
             key,
           );
@@ -1295,13 +1319,20 @@ class App {
     for (const e of events) {
       switch (e.t) {
         case 'shoot':
-          audio.shoot(e.weapon);
+          audio.shoot(e.weapon, (e.weapon === 'pistol' && this.game.previewTime > 0) ||
+            this.game.weapons.some(w => w.id === e.weapon && w.evolved));
           break;
         case 'hit':
           audio.hit();
           break;
+        case 'radio':
+          audio.radio(e.reply);
+          break;
         case 'death':
-          audio.kill();
+          if (e.elite) {
+            this.hitStop = 0.045;
+            audio.eliteDown();
+          } else audio.kill();
           break;
         case 'explode':
           audio.explode();
@@ -1326,9 +1357,10 @@ class App {
           break;
         case 'banner':
           if (e.text === 'HORDE INCOMING' || e.text === 'ELITE DETECTED') audio.warn();
-          else if (e.text && e.color === '#ff3b5c' && e.text !== 'ENRAGED') audio.bossRoar();
+          else if (e.text && e.color === '#ff3b5c' && e.text !== 'ENRAGED') audio.bossRoar(this.game.boss?.boss);
           break;
         case 'bossDown':
+          this.hitStop = 0.06;
           audio.explode();
           haptic(80);
           break;
@@ -1448,7 +1480,9 @@ class App {
       if (g.state === 'play') {
         // 2× speed just runs the same fixed-step sim twice as often: same rules, same results
         const sp = this.speed;
-        this.acc += dt * sp;
+        const held = Math.min(dt, this.hitStop);
+        this.hitStop -= held;
+        this.acc += (dt - held) * sp;
         let n = 0;
         while (this.acc >= DT && n < 6 * sp && g.state === 'play') {
           this.acc -= DT;
@@ -1459,7 +1493,9 @@ class App {
         }
         if (n >= 6 * sp) this.acc = 0;
       } else this.acc = 0;
-      audio.intensity = Math.min(1, g.time / 240);
+      const danger = g.state === 'play' ? Math.max(0, 1 - g.hp / (g.maxHp * 0.4)) : 0;
+      audio.intensity = Math.min(1, Math.max(g.time / 240, danger * 1.6));
+      audio.danger = danger;
       audio.bossMode = !!g.boss;
       this.syncRunUi();
       if (this.endT >= 0) {
@@ -1497,7 +1533,7 @@ class App {
         this.storyPending = false;
         this.renderer.fx.banners.push({ text: '03:14 AM', sub: 'The signal changed everyone. Not you.', color: '#ff7ae6', t: 3.2 });
       }
-      if (this.tutorialOn) {
+      if (this.tutorialOn && this.modalFor !== 'results') {
         if (!this.tutorial.el.isConnected) this.hud.el.append(this.tutorial.el);
         this.tutorial.controls = this.input.mode;
         if (!this.paused) this.tutorial.update(this.game, dt);
