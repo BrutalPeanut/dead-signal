@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
+# Live site = `main`, served at the root (deadsignal.info).
+# Preview site = `test`, served at /test/ (deadsignal.info/test/): its own save, no cloud sync, no stats.
+# A push to either branch rebuilds and redeploys both, so the preview is always the current `test`.
 on:
   push:
-    branches: [main]
+    branches: [main, test]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -26,6 +31,24 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # preview build from the test branch (skipped if the branch doesn't exist yet)
+      - name: Check for test branch
+        id: hastest
+        run: |
+          if git ls-remote --exit-code --heads origin test >/dev/null 2>&1; then echo "yes=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.hastest.outputs.yes == '1'
+        with:
+          ref: test
+          path: testsrc
+      - name: Build preview
+        if: steps.hastest.outputs.yes == '1'
+        working-directory: testsrc
+        run: |
+          npm ci
+          npm test
+          npx tsc --noEmit
+          VITE_TEST=1 npx vite build --outDir "$GITHUB_WORKSPACE/dist/test" --emptyOutDir false
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -8,7 +8,12 @@ https://deadsignal.info. Owner: Brian (BShack).
 
 - **All editions show the same UI** (website, iPhone, Android, CrazyGames). Never hide a feature on one edition because its ads or payments aren't live yet: show it and make it free or "opens at launch" instead.
 
-- **Every change goes through a PR.** Branch from `main`, open a PR, merge it. A push to `main`
+- **Test first, prod when Brian says.** Work branches off `test`; open the PR into `test` and merge it. That
+  redeploys the preview at **https://deadsignal.info/test/** (own save, no cloud sync, no stats, red TEST BUILD
+  tag). Always give Brian that link (plus `?playtest=N` or other test params). Only when Brian says "push to prod"
+  do you PR `test` into `main` (tests + build first). Keep `test` up to date with `main` (merge `main` into `test`
+  after any hotfix that goes straight to `main`). Phone apps (Play/App Store builds) are built from `main`.
+- **Every change goes through a PR.** Branch from `test`, open a PR, merge it. A push to `main`
   auto-deploys to GitHub Pages (`.github/workflows/deploy.yml` runs `npm test` and `npm run build`
   first; CI does not run on PRs, so run both locally before merging).
 - **Don't break gameplay.** Test balance and progression changes with the bots (below), not by feel.

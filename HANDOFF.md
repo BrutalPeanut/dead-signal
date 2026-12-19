@@ -197,3 +197,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Android: POST_NOTIFICATIONS in the manifest, status-bar icon `res/drawable/ic_stat_notify.xml` (capacitor.config.ts plugins.LocalNotifications). No exact-alarm permission on purpose (inexact is fine, avoids Play's exact-alarm declaration).
 - Stats features: rate-ask (native|web), rate-tap, rate-share, remind-ask, remind-on, remind-off, remind-no, remind-denied. privacy.html has Reminders + Ratings paragraphs.
 - Apps get this in their next store builds (new plugins need a native build). App Store privacy labels unchanged (nothing collected).
+
+## Dec 19: test branch + preview site
+- Brian wants to try features before they go live. New flow: work branches off `test`, PR into `test`, preview at https://deadsignal.info/test/ ; promote with a `test` -> `main` PR only when he says so.
+- deploy.yml builds `main` (site root) and `test` (-> /test/, `VITE_TEST=1`) on a push to either branch, so the preview is always the current `test`. Preview build: `src/testbuild.ts` (TEST_BUILD): own local save (`KEY:test`), cloud sync and stats off, noindex, red TEST BUILD tag; robots.txt disallows /test/. Same origin as the live site, so it can't share the real save.
+- Native apps (Play/App Store) still build from `main`.
