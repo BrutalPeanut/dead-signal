@@ -198,6 +198,11 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Stats features: rate-ask (native|web), rate-tap, rate-share, remind-ask, remind-on, remind-off, remind-no, remind-denied. privacy.html has Reminders + Ratings paragraphs.
 - Apps get this in their next store builds (new plugins need a native build). App Store privacy labels unchanged (nothing collected).
 
+## Dec 19: test branch + preview site
+- Brian wants to try features before they go live. New flow: work branches off `test`, PR into `test`, preview at https://deadsignal.info/test/ ; promote with a `test` -> `main` PR only when he says so.
+- deploy.yml builds `main` (site root) and `test` (-> /test/, `VITE_TEST=1`) on a push to either branch, so the preview is always the current `test`. Preview build: `src/testbuild.ts` (TEST_BUILD): own local save (`KEY:test`), cloud sync and stats off, noindex, red TEST BUILD tag; robots.txt disallows /test/. Same origin as the live site, so it can't share the real save.
+- Native apps (Play/App Store) still build from `main`.
+
 ## Dec 17: Play production submitted
 - Production access granted (dashboard, Dec 17). Production track: all 177 countries + rest of world added (closed track keeps its own list, not synced). Production release 1 = build 12 (1.0.1, live ads), full rollout, en-US notes; uploaded via JS fetch of the android-builds raw URL + DataTransfer (works in Brian's Chrome). Sent for review ~7:55 PM ET Dec 17 with managed publishing OFF, so it goes live automatically once Google approves (Google says up to 7 days).
 - Only warning: no deobfuscation file (we don't use R8). Default store listing still showed "Draft changes" earlier; check after approval that the Dec 9 listing text is live.
