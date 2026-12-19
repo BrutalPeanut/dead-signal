@@ -42,6 +42,7 @@ import { tooSlowFor3d, earlyTooSlowFor3d, EARLY_PROBE_MS } from './perf';
 import { backAction } from './backbutton';
 import { closeDoc } from './ui/dom';
 import { ftueEnd, ftueReached } from './ftue';
+import { TEST_BUILD, showTestTag } from './testbuild';
 import { Hud, chestModal, levelUpModal, lobbyCtx, pauseModal, reviveModal, showSkillInfo } from './ui/hud';
 import { androidBetaModal, installModal, rateCardModal, remindAskModal, resultsModal, settingsModal, starterOfferModal, welcomeBackModal } from './ui/screens';
 
@@ -64,7 +65,7 @@ function want3d(graphics: '3d' | '2d' | undefined) {
 function syncAllowed() {
   const q = new URLSearchParams(location.search);
   // portal editions save through the portal's own account sync instead
-  return !PORTAL && playtestSector() === null && !q.has('fresh') && !q.get('profile') && !q.has('nosync');
+  return !TEST_BUILD && !PORTAL && playtestSector() === null && !q.has('fresh') && !q.get('profile') && !q.has('nosync');
 }
 
 /** ?playtest=N (1-based sector), or null. */
@@ -111,6 +112,8 @@ function makeProfile() {
   }
   const name = q.get('profile');
   if (name && /^[\w-]{1,24}$/.test(name)) return new Profile(store, `${KEY}:${name}`);
+  // the preview site shares the real site's origin: its own save, never the real one
+  if (TEST_BUILD) return new Profile(store, KEY + ':test');
   return new Profile(store);
 }
 
@@ -1548,6 +1551,7 @@ class App {
 
 // Portal editions wait for the portal's SDK (saves and ads go through it) before the game starts.
 function start() {
+  showTestTag(__APP_VERSION__);
   const app = new App();
 
   // Test hook (used by the screenshot/playtest scripts): fast-forward the current run with the autopilot.
