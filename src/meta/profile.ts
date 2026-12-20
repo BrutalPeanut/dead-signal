@@ -1,7 +1,7 @@
 import { CHARACTERS, charById } from './characters';
 import { PASS_TIERS, freshPass, passLevel, passReward, runSp, seasonOf, type PassReward, type PassState } from './pass';
 import { dailyBoard, ENDLESS_BOARD, submitScore, uuid, type Submission } from '../net/leaderboard';
-import { DAILY_TIERS, dailySeed, type RunMode } from '../sim/modes';
+import { DAILY_TIERS, OUTBREAK_STEPS, dailySeed, outbreakPoints, weekKey, type AppMode } from '../sim/modes';
 import { LOGIN_DAYS, freshLogin, loginReward, type LoginReward, type LoginState } from './login';
 import { CHAPTER_COUNT, getChapter } from '../sim/chapters';
 import { GUN_IDS, STAR2_TIME, TIME_SCALE, gunUnlock, runLengthFor, starTimes, type WeaponId } from '../sim/data';
@@ -41,7 +41,7 @@ export const KEY = 'deadsignal.save.v1';
 /** A run that was still going when the page closed. */
 export interface StashedRun {
   sector: number;
-  mode: 'campaign' | 'daily' | 'endless';
+  mode: AppMode;
   r: RunResult;
   at: number;
 }
@@ -114,6 +114,8 @@ export interface SaveData {
   adKeys?: { date: string; n: number };
   /** Opt-in ads watched today (any placement) and whether the "3 of 3" daily bonus was paid. */
   adDay?: { date: string; n: number; paid?: boolean };
+  /** Weekly Outbreak progress for one week id (resets when the week changes): points and claimed-step bits. */
+  outbreak?: { week: string; pts: number; got: number; plays: number };
   /** When this save was first started (ms). */
   since?: number;
   /** Played before launch (see meta/founder.ts); claimed = Founder's Pack paid out. */
@@ -158,7 +160,9 @@ export interface RunRewards {
   starsAfter: number;
   /** Daily Challenge tiers reached for the first time today. */
   tiersNew?: string[];
-  mode?: RunMode;
+  mode?: AppMode;
+  /** Weekly Outbreak: points earned by this run and the reward steps it opened. */
+  outbreak?: { pts: number; total: number; steps: string[] };
   /** Primary gun unlocked (and equipped) by this clear, if any. */
   newGun?: WeaponId;
   /** Character unlocked by this clear, if any. */
@@ -212,6 +216,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (!d.slotLv) migrateSlotLevels(d);
   if (d.founder && (typeof d.founder !== 'object' || typeof d.founder.at !== 'number')) delete d.founder;
   if (d.streak && !(Number.isInteger(d.streak.sector) && Number.isInteger(d.streak.losses))) delete d.streak;
+  if (d.outbreak && !(typeof d.outbreak.week === 'string' && Number.isFinite(d.outbreak.pts) && Number.isFinite(d.outbreak.got))) delete d.outbreak;
+  else if (d.outbreak) d.outbreak = { week: d.outbreak.week, pts: Math.max(0, Math.min(999, Math.round(d.outbreak.pts))), got: Math.max(0, Math.min(127, Math.round(d.outbreak.got))), plays: Math.max(0, Math.min(999, Math.round(Number(d.outbreak.plays) || 0))) };
   if (d.adDay && !(typeof d.adDay.date === 'string' && Number.isFinite(d.adDay.n))) delete d.adDay;
   else if (d.adDay) d.adDay = { date: d.adDay.date, n: Math.max(0, Math.min(99, Math.round(d.adDay.n))), ...(d.adDay.paid ? { paid: true } : {}) };
   if (d.shop !== undefined) d.shop = cleanShop(d.shop);
@@ -317,7 +323,7 @@ export class Profile {
     this.put(this.key + ':run', '');
     try {
       const v = JSON.parse(raw) as StashedRun;
-      const ok = v && typeof v.sector === 'number' && v.sector >= 0 && v.sector < CHAPTER_COUNT && ['campaign', 'daily', 'endless'].includes(v.mode) && v.r && typeof v.r.time === 'number' && typeof v.r.kills === 'number';
+      const ok = v && typeof v.sector === 'number' && v.sector >= 0 && v.sector < CHAPTER_COUNT && ['campaign', 'daily', 'endless', 'outbreak'].includes(v.mode) && v.r && typeof v.r.time === 'number' && typeof v.r.kills === 'number';
       // stale after a week; a run that had barely begun isn't worth a results screen
       if (!ok || now - v.at > 7 * 864e5 || v.r.time < 20) return null;
       return { ...v, r: { ...v.r, won: false } };
@@ -1217,6 +1223,45 @@ export class Profile {
     const levelsGained = this.bookRun(r, xp);
     this.save();
     return { gold, xp, keys, scrap, items: [], firstClear: false, newStars: 0, levelsGained, unlockedSector: false, score, newBest, prevBest, starsBefore: 0, starsAfter: 0, tiersNew, mode: 'daily' };
+  }
+
+  /** This week's Outbreak progress (a new week starts from zero). */
+  outbreakState(now = new Date()) {
+    const wk = weekKey(now);
+    const o = this.data.outbreak;
+    return o && o.week === wk ? o : { week: wk, pts: 0, got: 0, plays: 0 };
+  }
+
+  /** Weekly Outbreak run: base pay like a Daily run, plus points toward the 7-step track (steps pay immediately). */
+  applyOutbreak(r: RunResult, now = new Date()): RunRewards {
+    const d = this.data;
+    const o = this.outbreakState(now);
+    const m = (1 + this.reach() * 0.45) * this.lootMul();
+    const pts = outbreakPoints(r.time, r.won);
+    o.pts += pts;
+    o.plays++;
+    let gold = Math.round((r.gold + 40 + (r.won ? 100 : 0)) * m);
+    let scrap = Math.round((2 + Math.floor(r.time / 60)) * this.lootMul());
+    let keys = 0;
+    const steps: string[] = [];
+    OUTBREAK_STEPS.forEach((st, i) => {
+      if (o.pts >= st.pts && !(o.got & (1 << i))) {
+        o.got |= 1 << i;
+        steps.push(st.label);
+        gold += Math.round((st.gold ?? 0) * (1 + this.reach() * 0.2));
+        scrap += st.scrap ?? 0;
+        keys += st.keys ?? 0;
+        if (st.sp) this.addSp(st.sp);
+      }
+    });
+    d.outbreak = o;
+    d.gold += gold;
+    d.scrap += scrap;
+    d.keys += keys;
+    const xp = Math.round((r.time * 0.8 + r.bossKills * 60) * this.xpMul());
+    const levelsGained = this.bookRun(r, xp);
+    this.save();
+    return { gold, xp, keys, scrap, items: [], firstClear: false, newStars: 0, levelsGained, unlockedSector: false, score: r.score ?? 0, newBest: false, prevBest: 0, starsBefore: 0, starsAfter: 0, mode: 'outbreak', outbreak: { pts, total: o.pts, steps } };
   }
 
   /** Endless: rewards scale with minutes survived and bosses felled; best time and score are kept. */

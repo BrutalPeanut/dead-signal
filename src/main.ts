@@ -16,7 +16,7 @@ import { botChoose, botMove } from './sim/bot';
 import { CHAPTER_COUNT, getChapter } from './sim/chapters';
 import { romanRank } from './meta/ascension';
 import { GUN_IDS, type WeaponId } from './sim/data';
-import { dailyChallenge, defaultMods, modsFor, type RunMode } from './sim/modes';
+import { dailyChallenge, defaultMods, modsFor, outbreakMods, outbreakWeek, type AppMode } from './sim/modes';
 import { DT, Game } from './sim/game';
 import { Interp } from './render/interp';
 import { CloudSync } from './meta/sync';
@@ -62,6 +62,9 @@ function want3d(graphics: '3d' | '2d' | undefined) {
 }
 
 /** Cloud save is for the real save only (not ?fresh, ?playtest or ?profile=name test saves). */
+/** The stats server knows three modes; Outbreak runs report as 'daily' tagged outbreak:1. */
+const statMode = (m: AppMode): 'campaign' | 'daily' | 'endless' => (m === 'outbreak' ? 'daily' : m);
+
 function syncAllowed() {
   const q = new URLSearchParams(location.search);
   // portal editions save through the portal's own account sync instead
@@ -349,7 +352,7 @@ class App {
     return g;
   }
 
-  runMode: RunMode = 'campaign';
+  runMode: AppMode = 'campaign';
   tutorial = new Tutorial();
   tutorialOn = false;
   private stashAt = 0;
@@ -481,9 +484,9 @@ class App {
   private recoverRun(): boolean {
     const st = this.profile.takeStashedRun();
     if (!st) return false;
-    const rw = st.mode === 'daily' ? this.profile.applyDaily(st.r) : st.mode === 'endless' ? this.profile.applyEndless(st.sector, st.r) : this.profile.applyRun(st.sector, st.r);
-    this.stats.track('run_end', { s: st.sector, m: st.mode, d: { won: false, time: Math.round(st.r.time), level: st.r.level, kills: st.r.kills, score: st.r.score ?? 0, interrupted: true } });
-    const where = st.mode === 'campaign' ? `Sector ${st.sector + 1} · ${getChapter(st.sector).name}` : st.mode === 'daily' ? 'Daily Challenge' : 'Endless';
+    const rw = st.mode === 'outbreak' ? this.profile.applyOutbreak(st.r) : st.mode === 'daily' ? this.profile.applyDaily(st.r) : st.mode === 'endless' ? this.profile.applyEndless(st.sector, st.r) : this.profile.applyRun(st.sector, st.r);
+    this.stats.track('run_end', { s: st.sector, m: statMode(st.mode), d: { won: false, ...(st.mode === 'outbreak' ? { outbreak: 1 } : {}), time: Math.round(st.r.time), level: st.r.level, kills: st.r.kills, score: st.r.score ?? 0, interrupted: true } });
+    const where = st.mode === 'campaign' ? `Sector ${st.sector + 1} · ${getChapter(st.sector).name}` : st.mode === 'daily' ? 'Daily Challenge' : st.mode === 'outbreak' ? 'Outbreak' : 'Endless';
     setTimeout(() => {
       if (this.mode !== 'hub' || this.modalFor) return;
       this.showModal(
@@ -497,7 +500,7 @@ class App {
   /** First-ever run: show the one-line story once the player starts moving. */
   private storyPending = false;
 
-  startRun(sector: number, mode: RunMode = 'campaign') {
+  startRun(sector: number, mode: AppMode = 'campaign') {
     audio.unlock();
     this.sector = sector;
     this.runMode = mode;
@@ -517,6 +520,13 @@ class App {
       this.hud.startRun(0, 'daily', this.profile.dailyState().best);
       title = 'DAILY CHALLENGE';
       sub = ch.mods.map((m) => m.name).join(' + ');
+    } else if (mode === 'outbreak') {
+      const ob = outbreakWeek();
+      const chapter = { ...getChapter(ob.sector), name: 'Outbreak', midBoss: ob.midBoss, finalBoss: ob.finalBoss };
+      this.game = new Game(chapter, this.profile.standardKit(), ob.seed, outbreakMods(ob));
+      this.hud.startRun(0, 'campaign');
+      title = `OUTBREAK · ${ob.name.toUpperCase()}`;
+      sub = ob.mods.map((m) => m.name).join(' + ');
     } else if (mode === 'endless') {
       this.game = new Game(getChapter(sector), this.profile.baseStats(), Math.floor(Math.random() * 1e9), defaultMods('endless'));
       this.hud.startRun(this.profile.data.endless.best, 'endless');
@@ -544,7 +554,7 @@ class App {
     this.game.autoBonus = !!this.profile.data.settings.autoBonus;
     this.runFrames = this.runMs = 0;
     this.retreated = false;
-    this.stats.track('run_start', { s: sector, m: mode, d: { gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
+    this.stats.track('run_start', { s: sector, m: statMode(mode), d: { ...(mode === 'outbreak' ? { outbreak: 1 } : {}), gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
     const runsBefore = this.profile.data.stats.runs;
     this.ftue = mode === 'campaign' && runsBefore === 0 ? new Set() : null;
     if (this.ftue) this.stats.feature('ftue:start');
@@ -1102,7 +1112,7 @@ class App {
     if (secs < 2) return;
     this.stats.track('leave', {
       s: this.mode === 'run' ? this.sector : undefined,
-      m: this.mode === 'run' ? this.runMode : undefined,
+      m: this.mode === 'run' ? statMode(this.runMode) : undefined,
       d: {
         secs: Math.min(secs, 6 * 3600),
         at: this.modalFor === 'results' ? 'results' : this.mode === 'run' ? 'run' : this.modalFor || this.hub.tab,
@@ -1162,11 +1172,12 @@ class App {
       r.killedByBoss = undefined;
     }
     const mode = this.runMode;
-    const rw = mode === 'daily' ? this.profile.applyDaily(r) : mode === 'endless' ? this.profile.applyEndless(this.sector, r) : this.profile.applyRun(this.sector, r);
+    const rw = mode === 'outbreak' ? this.profile.applyOutbreak(r) : mode === 'daily' ? this.profile.applyDaily(r) : mode === 'endless' ? this.profile.applyEndless(this.sector, r) : this.profile.applyRun(this.sector, r);
     this.stats.track('run_end', {
       s: this.sector,
-      m: mode,
+      m: statMode(mode),
       d: {
+        ...(mode === 'outbreak' ? { outbreak: 1 } : {}),
         won: r.won, time: Math.round(r.time), level: r.level, kills: r.kills, killedBy: r.killedBy ?? null, gun: g.weapons[0]?.id, evos: r.evolutions ?? 0, score: r.score ?? 0, revives: g.revivesUsed,
         retreat: this.retreated,
         fps: this.runMs > 0 ? Math.round((this.runFrames * 1000) / this.runMs) : null,
@@ -1207,7 +1218,7 @@ class App {
     this.hud.el.remove();
     const coach = !r.won ? this.profile.coach() : null;
     this.showModal(
-      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
+      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : mode === 'outbreak' ? `Outbreak · ${outbreakWeek().name}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
         !r.won && !r.retreated && mode === 'campaign' ? () => {
           if (this.game !== g || this.modalFor !== 'results') return;
           this.closeModal();
@@ -1219,7 +1230,7 @@ class App {
       'results',
     );
     if (r.won) audio.victory();
-    if (mode !== 'campaign') {
+    if (mode === 'daily' || mode === 'endless') {
       const label = mode === 'daily' ? "today's board" : 'the Endless board';
       this.profile.postScore(mode, r.score ?? 0, r.time).then((rank) => {
         if (rank) toast(`#${rank} on ${label}`, '#ffd34d');
