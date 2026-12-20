@@ -806,6 +806,10 @@ class App {
         days: this.profile.daysPlayed(),
       },
     });
+    adListeners.push((_p, ok) => {
+      if (!ok) return;
+      if (this.profile.noteAdWatched()) setTimeout(() => toast('3 of 3 ads watched today · +1 crate key', '#5ef2ff'), 900);
+    });
     adListeners.push((placement, ok, secs, prov) => this.stats.track('ad', { d: { placement, stage: 'result', ok, ...(secs >= 1 ? { secs: Math.min(secs, 300) } : {}), prov } }));
     window.addEventListener('error', (e) => this.stats.error(e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}`));
     window.addEventListener('unhandledrejection', (e) => this.stats.error(String((e as PromiseRejectionEvent).reason?.message ?? (e as PromiseRejectionEvent).reason), 'promise'));

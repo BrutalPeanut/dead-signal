@@ -384,6 +384,7 @@ export function settingsModal(
         ? h('button.toggle', { onclick: () => void showNativePrivacyOptions() }, h('span', { style: { textAlign: 'left' } }, 'Ad privacy choices', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, 'Change how ads may use your data')), h('span.chev', '›'))
         : null,
       controlsPicker(s.controls ?? 'drag', onControls),
+      h('div.help', { style: { textAlign: 'center' } }, 'Ads are always optional bonuses. They never appear during a run, and skipping them costs you nothing.'),
       h('div', { style: { textAlign: 'center' } }, reset),
       h(
         'div',

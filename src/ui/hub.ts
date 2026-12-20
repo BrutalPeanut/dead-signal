@@ -1499,6 +1499,9 @@ export class Hub {
               p.adKeysLeft() > 0 ? `${adWord()} · Free key (${p.adKeysLeft()} left today)` : 'Free keys: back tomorrow',
             )
           : null,
+        adsOn()
+          ? h('div.help', { style: { marginTop: '6px', textAlign: 'center' } }, p.adStreakToday() >= 3 ? 'Daily ad bonus paid · each view still adds Pass SP' : `Ads watched today: ${p.adStreakToday()}/3 · the third pays +1 key · every view adds +3 Pass SP`)
+          : null,
         d.keys > 1
           ? h(
               'button.btn.primary',
