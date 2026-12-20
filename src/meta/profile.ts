@@ -112,6 +112,8 @@ export interface SaveData {
   online: { id: string; name: string; crew: string; pending: Submission[]; blocked?: string[] };
   pass: PassState;
   adKeys?: { date: string; n: number };
+  /** Opt-in ads watched today (any placement) and whether the "3 of 3" daily bonus was paid. */
+  adDay?: { date: string; n: number; paid?: boolean };
   /** When this save was first started (ms). */
   since?: number;
   /** Played before launch (see meta/founder.ts); claimed = Founder's Pack paid out. */
@@ -210,6 +212,8 @@ export function normalizeSave(raw: unknown): SaveData | null {
   if (!d.slotLv) migrateSlotLevels(d);
   if (d.founder && (typeof d.founder !== 'object' || typeof d.founder.at !== 'number')) delete d.founder;
   if (d.streak && !(Number.isInteger(d.streak.sector) && Number.isInteger(d.streak.losses))) delete d.streak;
+  if (d.adDay && !(typeof d.adDay.date === 'string' && Number.isFinite(d.adDay.n))) delete d.adDay;
+  else if (d.adDay) d.adDay = { date: d.adDay.date, n: Math.max(0, Math.min(99, Math.round(d.adDay.n))), ...(d.adDay.paid ? { paid: true } : {}) };
   if (d.shop !== undefined) d.shop = cleanShop(d.shop);
   if (!d.shop) delete d.shop;
   return { ...f, ...d, settings: { ...f.settings, ...d.settings, autoBonus: d.settings?.autoBonus === true }, starClaims: d.starClaims ?? {}, bestScore: d.bestScore ?? {}, login: d.login ?? freshLogin(), daily: d.daily ?? f.daily, endless: d.endless ?? f.endless, character: d.character ?? 'courier', online: { ...(d.online ?? f.online), blocked: Array.isArray(d.online?.blocked) ? d.online!.blocked.filter((t) => typeof t === 'string').slice(-500) : [] }, pass: d.pass ?? f.pass };
@@ -667,6 +671,29 @@ export class Profile {
     this.data.keys++;
     this.save();
     return true;
+  }
+
+  /** Ads watched today toward the 3-a-day bonus (0-3). */
+  adStreakToday(now = new Date()) {
+    const a = this.data.adDay;
+    return a && a.date === now.toDateString() ? Math.min(3, a.n) : 0;
+  }
+
+  /** Count one watched ad (+3 Signal Pass SP per view). The third one of the day pays a crate key. Returns true when it just paid. */
+  noteAdWatched(now = new Date()) {
+    const day = now.toDateString();
+    const a = this.data.adDay?.date === day ? this.data.adDay : { date: day, n: 0 };
+    a.n++;
+    this.data.adDay = a;
+    this.addSp(3);
+    let paid = false;
+    if (a.n >= 3 && !a.paid) {
+      a.paid = true;
+      this.data.keys++;
+      paid = true;
+    }
+    this.save();
+    return paid;
   }
 
   /** Results screen ad: pay the run's gold and scrap a second time. */
