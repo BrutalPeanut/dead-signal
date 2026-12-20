@@ -140,7 +140,7 @@ export interface SaveData {
    * Web shop (meta/shop.ts). `got` = purchase ids already applied; `ids` = older player ids this
    * save has had (a cloud restore can swap the id), so their purchases still count. Unset = none.
    */
-  shop?: { starter?: boolean; recruit?: boolean; adfree?: boolean; got?: string[]; ids?: string[] };
+  shop?: { starter?: boolean; recruit?: boolean; adfree?: boolean; got?: string[]; ids?: string[]; packs?: string[]; cardUntil?: number; cardLast?: string };
 }
 
 export interface RunRewards {
@@ -233,6 +233,10 @@ function cleanShop(raw: unknown): SaveData['shop'] {
   if (r.starter === true) out.starter = true;
   if (r.recruit === true) out.recruit = true;
   if (r.adfree === true) out.adfree = true;
+  const packs = strs(r.packs)?.filter((x) => ['pack5', 'pack10', 'pack15'].includes(x));
+  if (packs?.length) out.packs = [...new Set(packs)];
+  if (typeof r.cardUntil === 'number' && Number.isFinite(r.cardUntil) && r.cardUntil > 0) out.cardUntil = Math.min(r.cardUntil, Date.now() + 400 * 864e5);
+  if (typeof r.cardLast === 'string' && r.cardLast.length < 40) out.cardLast = r.cardLast;
   const got = strs(r.got);
   if (got?.length) out.got = got;
   const ids = strs(r.ids)?.slice(-6);
@@ -399,6 +403,8 @@ export class Profile {
       if (mine?.starter) s.starter = true;
       if (mine?.recruit) s.recruit = true;
       if (mine?.adfree) s.adfree = true;
+      if (mine?.packs?.length) s.packs = [...new Set([...(s.packs ?? []), ...mine.packs])];
+      if ((mine?.cardUntil ?? 0) > (s.cardUntil ?? 0)) (s.cardUntil = mine!.cardUntil), (s.cardLast = mine!.cardLast);
       s.got = [...new Set([...(s.got ?? []), ...(mine?.got ?? [])])].slice(-50);
       const ids = new Set([...(s.ids ?? []), ...(mine?.ids ?? [])]);
       if (oldId && oldId !== d.online.id) ids.add(oldId);

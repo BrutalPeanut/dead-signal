@@ -130,7 +130,7 @@ export async function showNativeRewarded(onStart: () => void, onEnd: () => void)
 // ------------------------------------------------------------------ store billing
 
 /** Store product ids (one-time products), the same in Play Console and App Store Connect. */
-export const PLAY_IDS = { recruit: 'recruit_pack', starter: 'starter_pack', supply: 'supply_crate', pass: 'signal_pass_plus', adfree: 'skip_ads' } as const;
+export const PLAY_IDS = { recruit: 'recruit_pack', starter: 'starter_pack', supply: 'supply_crate', pass: 'signal_pass_plus', adfree: 'skip_ads', card: 'supply_card', pack5: 'sector_pack_5', pack10: 'sector_pack_10', pack15: 'sector_pack_15' } as const;
 type PlayKey = keyof typeof PLAY_IDS;
 const byPlayId = Object.fromEntries(Object.entries(PLAY_IDS).map(([k, v]) => [v, k])) as Record<string, PlayKey>;
 
@@ -173,7 +173,7 @@ export async function playBuy(product: PlayKey, playerId: string, season: number
       productIdentifier: PLAY_IDS[product],
       productType: np.PURCHASE_TYPE.INAPP,
       appAccountToken: playerId,
-      isConsumable: product === 'pass' || product === 'supply',
+      isConsumable: product === 'pass' || product === 'supply' || product === 'card',
     });
     if (t.purchaseState && t.purchaseState !== '1') return 'error'; // pending (e.g. cash payment): delivered by restore later
     return { id: t.purchaseToken ?? t.transactionId, product, season: product === 'pass' ? season : null, fresh: true };
@@ -190,7 +190,7 @@ export async function playOwned(): Promise<PlayRow[]> {
     const out: PlayRow[] = [];
     for (const t of purchases) {
       const k = byPlayId[t.productIdentifier];
-      if (!k || k === 'pass' || k === 'supply' || (t.purchaseState && t.purchaseState !== '1')) continue;
+      if (!k || k === 'pass' || k === 'supply' || k === 'card' || (t.purchaseState && t.purchaseState !== '1')) continue;
       out.push({ id: t.purchaseToken ?? t.transactionId, product: k, season: null, fresh: true });
     }
     return out;
