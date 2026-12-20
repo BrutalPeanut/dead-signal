@@ -65,6 +65,31 @@ export const SKINS: Record<string, HeroSkin> = {
     pants: ['#3a4030', '#161a10', '#5a624a'], helmet: ['#7a8a6a', '#2e3626', '#aebc9c'], pack: ['#4a5440', '#1a2014', '#74806a'],
     accent: '#ffcf2a', glow: '#ffd34d', visorDark: '#8a5a00', zip: '#1a280a', tape: true, emblem: 'shield',
   },
+  marksman: {
+    jacket: ['#3a4a3c', '#141c16', '#62786a'], jacketBack: ['#2e3c30', '#0e140f', '#506456'], collar: ['#222b24', '#0a0e0b', '#3c493f'],
+    pants: ['#2a2f2a', '#0f120f', '#464e46'], helmet: ['#4a5a4c', '#18201a', '#7c9080'], pack: ['#343c34', '#12160f', '#586258'],
+    accent: '#b6ff3b', glow: '#b6ff3b', visorDark: '#3a6a0a', zip: '#0e140f', tape: false, emblem: 'chevron',
+  },
+  demo: {
+    jacket: ['#c9421c', '#6a1a06', '#ff8a5a'], jacketBack: ['#a63414', '#561404', '#e0683a'], collar: ['#2a2a2e', '#0c0c0e', '#4a4a50'],
+    pants: ['#3a3226', '#161208', '#5a4e3a'], helmet: ['#d8d2c4', '#7a7466', '#f4eee0'], pack: ['#5a2a1a', '#220e06', '#8a4a30'],
+    accent: '#ffd34d', glow: '#ffb02a', visorDark: '#8a4a00', zip: '#3a0e02', tape: true, emblem: 'bolt',
+  },
+  tinker: {
+    jacket: ['#7a4fd0', '#33186a', '#b898ff'], jacketBack: ['#6340b0', '#281458', '#9c80e8'], collar: ['#2e2646', '#100c1c', '#4e4272'],
+    pants: ['#2a2640', '#0e0c1a', '#443e66'], helmet: ['#e4def4', '#8a82a6', '#ffffff'], pack: ['#4a3e72', '#1a1430', '#7a6cb0'],
+    accent: '#5ef2ff', glow: '#5ef2ff', visorDark: '#0a5a7a', zip: '#1a1430', tape: true, emblem: 'cross',
+  },
+  reaper: {
+    jacket: ['#262a36', '#0a0b10', '#464e64'], jacketBack: ['#1e212c', '#07080c', '#383e52'], collar: ['#7a1a2a', '#2e060c', '#c03a52'],
+    pants: ['#1a1c24', '#07080b', '#303444'], helmet: ['#14161e', '#050608', '#3a3e50'], pack: ['#2a2e3a', '#0c0d12', '#4a5068'],
+    accent: '#ff3b5c', glow: '#ff3b5c', visorDark: '#8a0a24', zip: '#050608', tape: false, emblem: 'none',
+  },
+  titan: {
+    jacket: ['#8a8f9c', '#3a3e4a', '#c4c9d6'], jacketBack: ['#70758a', '#2e323e', '#a6abb8'], collar: ['#ffcf2a', '#8a6a00', '#fff09a'],
+    pants: ['#3a3e4a', '#16181e', '#5a5e6c'], helmet: ['#a8adba', '#4a4e5a', '#dde1ea'], pack: ['#565a68', '#1e2028', '#80849a'],
+    accent: '#ffcf2a', glow: '#ffffff', visorDark: '#4a4e5a', zip: '#2e323e', tape: true, emblem: 'shield',
+  },
 };
 
 let SKIN = SKINS.courier;

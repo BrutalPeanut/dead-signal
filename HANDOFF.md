@@ -215,3 +215,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Checks: 203 tests, build; campaign bot ECON=free seeds 2-7, S20 cleared in avg 51 runs (main was 57). Seed 1 no-econ had one TIMEOUT at S13 Colossus (t=719) and a slow S9 (17 tries vs 4); watch S9 in stats.sectors.
 - Known nits not fixed: sentry leaves `g.src='sentry'` set (damage attribution); Damage numbers toggle applies from the next run.
 - Store apps unchanged: iPhone 1.0.1 and Android build 12 bundle their own web build. PR 164 (Skip Ads $3.99) closed as out of date (Skip Ads is $2.99 everywhere).
+
+## Dec 20: review-doc build-out on `test` (preview: https://deadsignal.info/test/)
+- Ads: daily "3 of 3 watched" bonus (+1 key on the 3rd opt-in ad, +3 Pass SP per view; profile.adDay + normalizeSave sanitiser), lobby shows progress, Settings states ads are optional/never in a run. (Keyboard hint and prize-named ad buttons already existed.)
+- Weekly Outbreak (src/sim/modes.ts `outbreakWeek`, profile.applyOutbreak, lobby tab "Outbreak", unlocks at Sector 4): Monday-start local week, 2 seeded modifiers + bosses, standard kit, sim runs it as 'daily'. 7-step track (OUTBREAK_STEPS, 18 pts total; run = 1/2/3 pts for 2:00/5:00/win). Stats report it as mode 'daily' with d.outbreak=1 (the server only accepts 3 modes). Save: `outbreak {week, pts, got, plays}` sanitised in normalizeSave. Bot check: 21/26 weeks won (daily ~90%).
+- Couriers 6-10 (Hawk@5, Boomer@8, Gadget@12, Wraith@17, Lazarus@20): data + hero skins. Bot sample (12 runs, S6): courier 6, Hawk 8, Gadget 5, Lazarus 4 wins.

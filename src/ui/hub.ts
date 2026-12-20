@@ -14,7 +14,7 @@ import {
 import { RELAY_CAP_H, type Profile } from '../meta/profile';
 import { LOGIN_DAYS, loginReward } from '../meta/login';
 import { adWord, ads, adsOn, type Placement } from '../ads/ads';
-import { DAILY_TIERS, ENDLESS_BOSS_EVERY, dailyChallenge, type RunMode } from '../sim/modes';
+import { DAILY_TIERS, ENDLESS_BOSS_EVERY, OUTBREAK_STEPS, dailyChallenge, outbreakWeek, type AppMode } from '../sim/modes';
 import { MILESTONES, accountXpNeed, type TrackId } from '../meta/talents';
 import { drawHero } from '../render/art';
 import { setHeroSkin } from '../render/hero';
@@ -96,7 +96,7 @@ export class Hub {
   }
   private scene = new HomeScene();
 
-  mode: RunMode = 'campaign';
+  mode: AppMode = 'campaign';
   /** Called after the player ascends (for analytics). */
   onAscended: (rank: number, cores: number) => void = () => {};
   /** Web shop: shown once Stripe is live (or with ?shop=1); onBuy goes to Stripe Checkout. */
@@ -105,7 +105,7 @@ export class Hub {
   /** App Store / Play: re-deliver one-time purchases this store account already owns. */
   onRestore: () => Promise<void> = async () => {};
 
-  constructor(private p: Profile, private onDeploy: (sector: number, mode: RunMode) => void, private onSettings: () => void) {
+  constructor(private p: Profile, private onDeploy: (sector: number, mode: AppMode) => void, private onSettings: () => void) {
     this.sector = p.data.unlocked;
     this.top = h('div.topbar');
     this.body = h('div.hub-body');
@@ -404,13 +404,13 @@ export class Hub {
     );
   }
 
-  static readonly MODE_UNLOCK: Record<RunMode, number> = { campaign: 0, daily: 1, endless: 3 };
+  static readonly MODE_UNLOCK: Record<AppMode, number> = { campaign: 0, daily: 1, endless: 3, outbreak: 4 };
 
   private modeTabs() {
-    const tab = (m: RunMode, label: string) => {
+    const tab = (m: AppMode, label: string) => {
       const need = Hub.MODE_UNLOCK[m];
       const lock = this.p.reach() < need;
-      const dot = m === 'daily' && !lock && this.p.dailyState().plays === 0;
+      const dot = (m === 'daily' && !lock && this.p.dailyState().plays === 0) || (m === 'outbreak' && !lock && this.p.outbreakState().plays === 0);
       return h(
         'button.mt' + (this.mode === m ? '.on' : '') + (lock ? '.lock' : ''),
         {
@@ -431,7 +431,7 @@ export class Hub {
         dot ? h('i.dot.static') : null,
       );
     };
-    return h('div.mode-tabs', tab('campaign', 'Campaign'), tab('daily', 'Daily'), tab('endless', 'Endless'));
+    return h('div.mode-tabs', tab('campaign', 'Campaign'), tab('daily', 'Daily'), tab('outbreak', 'Outbreak'), tab('endless', 'Endless'));
   }
 
   /** Sector-card + battle-row equivalents for Daily Challenge and Endless. */
@@ -470,6 +470,42 @@ export class Hub {
             'button.btn.primary.big.go',
             { onclick: () => (haptic(20), this.onDeploy(ch.sector, 'daily')) },
             h('span', 'CHALLENGE', h('small', `${BOSSES[ch.midBoss].name} · ${BOSSES[ch.finalBoss].name}`)),
+          ),
+        ),
+      ];
+    }
+    if (this.mode === 'outbreak') {
+      const ob = outbreakWeek();
+      const os = p.outbreakState();
+      const top = OUTBREAK_STEPS[OUTBREAK_STEPS.length - 1].pts;
+      const left = Math.max(1, 7 - ((new Date().getDay() + 6) % 7));
+      return [
+        h(
+          'div.sector-card.mode-card',
+          h('div.sc-num', `WEEKLY OUTBREAK · ${left} DAY${left === 1 ? '' : 'S'} LEFT`),
+          h('div.sc-name', ob.name),
+          h('div.mc-mods', ob.mods.map((m) => h('div', m.name + ': ' + m.desc))),
+          h(
+            'div.chest-track.tiers',
+            h('div.ct-bar', h('i', { style: { width: `${Math.min(1, os.pts / top) * 100}%` } })),
+            OUTBREAK_STEPS.map((t, i) =>
+              h(
+                'div.ct-chest.tier' + (os.got & (1 << i) ? '.open' : ''),
+                { style: { left: `${(t.pts / top) * 100}%`, '--tc': i === OUTBREAK_STEPS.length - 1 ? '#ffd34d' : '#5ef2ff' } as any },
+                h('span.cc-box'),
+                h('span.cc-l', String(t.pts)),
+              ),
+            ),
+          ),
+          h('div.mc-mods', { style: { marginTop: '14px' } }, h('div', `Next: ${OUTBREAK_STEPS.find((t) => os.pts < t.pts)?.label ?? 'all rewards claimed this week'}`)),
+          h('div.sc-foot', h('span', `${os.pts} point${os.pts === 1 ? '' : 's'} this week`), h('span', 'Survive 2:00 = 1 · reach the boss = 2 · win = 3')),
+        ),
+        h(
+          'div.battle-row',
+          h(
+            'button.btn.primary.big.go',
+            { onclick: () => (haptic(20), this.onDeploy(ob.sector, 'outbreak')) },
+            h('span', 'OUTBREAK', h('small', `${BOSSES[ob.midBoss].name} · ${BOSSES[ob.finalBoss].name} · standard kit`)),
           ),
         ),
       ];
