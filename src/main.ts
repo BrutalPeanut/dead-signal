@@ -26,7 +26,7 @@ import { h, haptic, setHaptics, toast, fmtNum, moveHint } from './ui/dom';
 import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
-import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
+import { PRODUCTS, applyPurchases, cardDaysLeft, claimCard, price, priceOverride, type Granted, type ProductId } from './meta/shop';
 import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, onNativeBack, playBuy, playOwned, playPrices, reminderPermission, requestNativeReview, setNativeReminders } from './native';
 import { RATE_KEY, REMIND_KEY, REMINDER_IDS, planReminders, rateGate, readRate, readRemind, remindAskGate, type RemindState } from './engage';
 import { rateUrl, shareGame } from './support';
@@ -475,7 +475,7 @@ class App {
     for (const g of got) {
       this.stats.feature(`bought:${g.product}`);
       audio.pickup('chest');
-      toast(`${PRODUCTS[g.product].name} ${g.product === 'supply' ? 'delivered' : 'unlocked'} · thank you!`, '#43e08a');
+      toast(`${PRODUCTS[g.product].name} ${g.product === 'supply' || g.product === 'card' ? 'delivered' : 'unlocked'} · thank you!`, '#43e08a');
       if (g.item && this.mode === 'hub') this.hub.revealItem(g.item);
     }
     if (got.length) this.hub.refresh();
@@ -1079,6 +1079,13 @@ class App {
   private queueWelcomeBack(tries = 0) {
     setTimeout(() => {
       if (this.mode !== 'hub') return;
+      // Supply Card: today's payout, paid quietly on launch / return
+      const card = claimCard(this.profile);
+      if (card) {
+        audio.pickup('gold');
+        toast(`Supply Card · +${card.gold} gold, +${card.keys} key, +${card.sp} Pass SP (${cardDaysLeft(this.profile)} days left)`, '#5ef2ff');
+        this.hub.refresh();
+      }
       const r = this.profile.relayPending();
       if (r.hours < 2 || r.gold < 1 || this.profile.data.stats.runs < 1) return;
       if (this.modal || this.hub.busy) return tries < 40 && this.queueWelcomeBack(tries + 1);

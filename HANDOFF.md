@@ -220,3 +220,9 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Ads: daily "3 of 3 watched" bonus (+1 key on the 3rd opt-in ad, +3 Pass SP per view; profile.adDay + normalizeSave sanitiser), lobby shows progress, Settings states ads are optional/never in a run. (Keyboard hint and prize-named ad buttons already existed.)
 - Weekly Outbreak (src/sim/modes.ts `outbreakWeek`, profile.applyOutbreak, lobby tab "Outbreak", unlocks at Sector 4): Monday-start local week, 2 seeded modifiers + bosses, standard kit, sim runs it as 'daily'. 7-step track (OUTBREAK_STEPS, 18 pts total; run = 1/2/3 pts for 2:00/5:00/win). Stats report it as mode 'daily' with d.outbreak=1 (the server only accepts 3 modes). Save: `outbreak {week, pts, got, plays}` sanitised in normalizeSave. Bot check: 21/26 weeks won (daily ~90%).
 - Couriers 6-10 (Hawk@5, Boomer@8, Gadget@12, Wraith@17, Lazarus@20): data + hero skins. Bot sample (12 runs, S6): courier 6, Hawk 8, Gadget 5, Lazarus 4 wins.
+
+### Dec 20: Supply Card + Sector Packs (on `test`)
+- Web shop: Supply Card $4.99 (30 days, auto-claims 1 key + 500 gold + 10 Pass SP once per day opened; buying again adds 30 days) and Sector 5/10/15 Packs $1.99 (once each, listed when the player reaches that sector).
+- Supabase: migration `20261220_supply_card_packs.sql` applied (widens `purchases_product_check`); `shop-checkout` and `stripe-webhook` redeployed.
+- Native: `PLAY_IDS` mapped to `supply_card`, `sector_pack_5/10/15`. These store products do NOT exist yet in Play Console / App Store Connect, so native shop cards stay hidden until created (`supply_card` consumable).
+- `public/legal.html` rows added. Tests: 215 passing.

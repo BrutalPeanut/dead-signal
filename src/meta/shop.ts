@@ -12,9 +12,15 @@ import { seasonOf } from './pass';
  *  - starter: one-off bundle, once per player.
  *  - supply:  $0.99 crate of keys, gold and scrap. Can be bought again and again.
  *  - pass:    Signal Pass+ for the season it was bought in.
+ *  - card:    $4.99 Supply Card: 30 days of a daily key, gold and Pass SP (buying again adds 30 days).
+ *  - pack5/10/15: $1.99 Sector Packs, once each, offered when you reach that sector.
  *  - adfree:  every rewarded ad pays out instantly without the ad. Only sold while ads exist.
  */
-export type ProductId = 'recruit' | 'starter' | 'supply' | 'pass' | 'adfree';
+export type ProductId = 'recruit' | 'starter' | 'supply' | 'pass' | 'adfree' | 'card' | 'pack5' | 'pack10' | 'pack15';
+
+/** Sector Packs: one-time, sold once the player has reached that sector. */
+export const PACK_IDS = ['pack5', 'pack10', 'pack15'] as const;
+export const PACK_AT: Record<(typeof PACK_IDS)[number], number> = { pack5: 5, pack10: 10, pack15: 15 };
 
 export interface Product {
   id: ProductId;
@@ -29,7 +35,27 @@ export const STARTER = { gold: 3000, scrap: 100, keys: 10, rarity: 3 } as const;
 export const RECRUIT = { gold: 1000, scrap: 40, keys: 5, rarity: 2 } as const;
 export const SUPPLY = { gold: 600, scrap: 30, keys: 3 } as const;
 
+export const PACKS = {
+  pack5: { gold: 2000, scrap: 60, keys: 4, rarity: 2 },
+  pack10: { gold: 4000, scrap: 120, keys: 6, rarity: 3 },
+  pack15: { gold: 8000, scrap: 200, keys: 8, rarity: 4 },
+} as const;
+/** Supply Card daily payout and length. */
+export const CARD = { days: 30, gold: 500, keys: 1, sp: 10 } as const;
+
+const packLines = (b: { gold: number; scrap: number; keys: number; rarity: number }) => [`${['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'][b.rarity] ?? 'Rare'} Gun Mod`, `${b.keys} crate keys`, `${b.gold.toLocaleString('en-US')} gold`, `${b.scrap} scrap`];
+
 export const PRODUCTS: Record<ProductId, Product> = {
+  card: {
+    id: 'card',
+    name: 'Supply Card',
+    cents: 499,
+    blurb: `Log in each day for ${CARD.days} days. Convenience, not power.`,
+    lines: [`${CARD.keys} crate key a day`, `${CARD.gold} gold a day`, `+${CARD.sp} Pass SP a day`, 'Buy again to add 30 days'],
+  },
+  pack5: { id: 'pack5', name: 'Sector 5 Pack', cents: 199, blurb: 'A boost for the road ahead. One per player.', lines: packLines(PACKS.pack5) },
+  pack10: { id: 'pack10', name: 'Sector 10 Pack', cents: 199, blurb: 'Halfway there. One per player.', lines: packLines(PACKS.pack10) },
+  pack15: { id: 'pack15', name: 'Sector 15 Pack', cents: 199, blurb: 'The late-game push. One per player.', lines: packLines(PACKS.pack15) },
   recruit: {
     id: 'recruit',
     name: 'Recruit Pack',
@@ -120,6 +146,20 @@ export function applyPurchases(p: Profile, rows: PurchaseRow[], now = new Date()
         p.data.keys += SUPPLY.keys;
         out.push({ product: 'supply' });
       }
+    } else if (r.product === 'card') {
+      // repeatable: each new paid row adds 30 days on top of whatever is left
+      if (r.fresh && isNew) {
+        const start = Math.max(now.getTime(), shop.cardUntil ?? 0);
+        shop.cardUntil = start + CARD.days * 864e5;
+        out.push({ product: 'card' });
+      }
+    } else if ((PACK_IDS as readonly string[]).includes(r.product)) {
+      const k = r.product as (typeof PACK_IDS)[number];
+      const had = (shop.packs ?? []).includes(k);
+      if (r.fresh && isNew && !had) {
+        shop.packs = [...(shop.packs ?? []), k];
+        out.push({ product: k, item: grantMod(p, PACKS[k]) });
+      } else if (!r.fresh && !had) shop.packs = [...(shop.packs ?? []), k];
     } else if (r.product === 'starter') {
       if (r.fresh && isNew && !shop.starter) {
         shop.starter = true;
@@ -161,7 +201,33 @@ export function offers(p: Profile, adsShown: boolean, now = new Date()): { produ
     { product: PRODUCTS.starter, owned: !!shop.starter },
     { product: PRODUCTS.pass, owned: p.pass(now).premium },
     { product: PRODUCTS.supply, owned: false },
+    { product: PRODUCTS.card, owned: false },
   ];
+  // Sector Packs appear once you've reached the sector (and stay listed, marked owned, after buying)
+  for (const k of PACK_IDS) if (p.reach() >= PACK_AT[k] || (shop.packs ?? []).includes(k)) list.push({ product: PRODUCTS[k], owned: (shop.packs ?? []).includes(k) });
   if (adsShown || shop.adfree) list.push({ product: PRODUCTS.adfree, owned: !!shop.adfree });
   return list;
+}
+
+/** Supply Card: is today's payout waiting? */
+export function cardReady(p: Profile, now = new Date()): boolean {
+  const sh = p.data.shop;
+  return !!sh?.cardUntil && sh.cardUntil > now.getTime() && sh.cardLast !== now.toDateString();
+}
+
+/** Days of Supply Card left (0 when none). */
+export function cardDaysLeft(p: Profile, now = new Date()): number {
+  const u = p.data.shop?.cardUntil ?? 0;
+  return u > now.getTime() ? Math.ceil((u - now.getTime()) / 864e5) : 0;
+}
+
+/** Pay today's Supply Card (once per calendar day). Returns what was paid, or null. */
+export function claimCard(p: Profile, now = new Date()): { gold: number; keys: number; sp: number } | null {
+  if (!cardReady(p, now)) return null;
+  p.data.shop!.cardLast = now.toDateString();
+  p.data.gold += CARD.gold;
+  p.data.keys += CARD.keys;
+  p.addSp(CARD.sp);
+  p.save();
+  return { gold: CARD.gold, keys: CARD.keys, sp: CARD.sp };
 }

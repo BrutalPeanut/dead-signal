@@ -21,7 +21,7 @@ import { setHeroSkin } from '../render/hero';
 import { CHARACTERS, charById } from '../meta/characters';
 import { PASS_TIERS, SP_PER_TIER, passLevel, passReward, seasonOf } from '../meta/pass';
 import { cleanCrew, nameProblem, randomName } from '../net/names';
-import { PRODUCTS, offers, price, priceOverride, type Product, type ProductId } from '../meta/shop';
+import { PRODUCTS, cardDaysLeft, offers, price, priceOverride, type Product, type ProductId } from '../meta/shop';
 import { NATIVE, STORE_NAME } from '../native';
 import { ENDLESS_BOARD, dailyBoard, getBoard, newCrewCode, reportName, validCrew, type BoardRow } from '../net/leaderboard';
 import { gearIcon, skillIcon } from '../render/icons';
@@ -600,7 +600,7 @@ export class Hub {
       return h(
         'div.shop-card.' + pr.id + (o.owned ? '.owned' : ''),
         h('div.shop-top', h('b', pr.name), h('span.shop-price', o.owned ? 'Owned ✓' : price(pr))),
-        h('div.shop-blurb', pr.blurb),
+        h('div.shop-blurb', pr.blurb, pr.id === 'card' && cardDaysLeft(this.p) > 0 ? ` · ${cardDaysLeft(this.p)} days left` : ''),
         h('ul.shop-lines', pr.lines.map((l) => h('li', l))),
         o.owned ? null : h('button.btn.primary', { style: { width: '100%' }, onclick: () => this.buy(pr.id) }, `Buy · ${price(pr)}`),
       );
