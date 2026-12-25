@@ -226,3 +226,12 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Supabase: migration `20261220_supply_card_packs.sql` applied (widens `purchases_product_check`); `shop-checkout` and `stripe-webhook` redeployed.
 - Native: `PLAY_IDS` mapped to `supply_card`, `sector_pack_5/10/15`. These store products do NOT exist yet in Play Console / App Store Connect, so native shop cards stay hidden until created (`supply_card` consumable).
 - `public/legal.html` rows added. Tests: 215 passing.
+
+## Store releases (Dec 25, 2026)
+
+- **iOS 1.0.2 (build 23)** submitted for Apple review Dec 25 (built from `release/ios-1.0.2` = main + version bump,
+  `ads_live=true`). Releases automatically once approved. New first screenshot is on the page.
+- **Android 1.0.1 (build 12)** is live in production; the new listing (first screenshot, feature graphic,
+  descriptions) is approved and public.
+- Still on `test` only: ad streak, Outbreak, 5 couriers, Supply Card and Sector Packs. The new store products
+  (`supply_card`, `sector_pack_5/10/15`) are not created in either store yet.
