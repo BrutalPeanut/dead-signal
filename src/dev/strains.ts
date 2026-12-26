@@ -1,3 +1,4 @@
+import still from './strains.webp';
 import * as THREE from 'three';
 import { CrowdKind, setCrowdPalette } from '../render3d/crowd2';
 import { MutationGear } from '../render3d/infectedDetail';
@@ -32,7 +33,25 @@ export function strains() {
   <footer><button id="motion">Pause</button><button id="angle">Game angle</button><button id="reset">Reset view</button></footer>
   <p>Drag across the models to turn them. These are the in-game meshes under studio lighting. Brutes are scaled to fit.</p></main>`;
   const canvas = document.querySelector('canvas')!;
-  const gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  function showStill() {
+    const image = new Image();
+    image.src = still;
+    image.alt = 'Outbreak, Signal Rot and Bone Bloom variants of the shambler, runner and brute';
+    image.style.cssText = 'display:block;width:100%;height:auto;aspect-ratio:6/7';
+    canvas.replaceWith(image);
+    document.querySelector('#roster footer')?.remove();
+    document.querySelector('#roster p')!.textContent =
+      '3D is unavailable in this browser. Showing a still of the game models. Fight both opens the encounter in 2D.';
+    const link = document.querySelector<HTMLAnchorElement>('#roster a')!;
+    link.href = '?playtest=2&mutants&gun=pistol&atk=18&r=2d';
+  }
+  let gl: THREE.WebGLRenderer;
+  try {
+    gl = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  } catch {
+    showStill();
+    return;
+  }
   gl.setSize(864, 1008, false);
   gl.toneMapping = THREE.NeutralToneMapping;
   const cam = new THREE.OrthographicCamera(-108, 108, 126, -126, 1, 2000);
@@ -130,5 +149,10 @@ export function strains() {
     t = 0;
     draw();
   };
+  canvas.addEventListener('webglcontextlost', () => {
+    running = false;
+    cancelAnimationFrame(frameId);
+    showStill();
+  }, { once: true });
   frameId = requestAnimationFrame(frame);
 }

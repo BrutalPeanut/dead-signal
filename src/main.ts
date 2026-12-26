@@ -49,16 +49,35 @@ import { androidBetaModal, installModal, rateCardModal, remindAskModal, resultsM
 
 type Mode = 'hub' | 'run';
 
-/** 3D unless the player picked the classic 2D art (or ?r=2d), or the device has no WebGL. */
-function want3d(graphics: '3d' | '2d' | undefined) {
-  const q = new URLSearchParams(location.search).get('r');
-  if (q === '2d') return false;
-  if (q !== '3d' && graphics === '2d') return false;
+// Three r170 requires WebGL 2. Create the real renderer once. A disposable probe can
+// succeed even when the browser refuses the second, high-performance context.
+function createRenderer(canvas: HTMLCanvasElement, game: Game, graphics: '2d' | '3d' | undefined) {
+  const url = new URL(location.href);
+  const q = url.searchParams.get('r');
+  if (url.searchParams.has('auto2d')) {
+    // One-shot fallback, so a later graphics change still works.
+    url.searchParams.delete('auto2d');
+    try { history.replaceState(history.state, '', url.href); } catch { /* restricted WebView */ }
+    return new Renderer(canvas, game);
+  }
+  if (q !== '2d' && (q === '3d' || graphics !== '2d') && typeof WebGL2RenderingContext !== 'undefined') {
+    try {
+      return new Renderer3D(canvas, game);
+    } catch (error) {
+      document.getElementById('game3d')?.remove();
+      canvas.classList.remove('overlay3d');
+      console.warn('3D unavailable. Starting in 2D.', error);
+    }
+  }
+  return new Renderer(canvas, game);
+}
+
+function gameStorage() {
   try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    return portal.storage() ?? (typeof localStorage !== 'undefined' ? nativeBackedStorage(localStorage) : null);
   } catch {
-    return false;
+    // A WebView can throw SecurityError even on reading the localStorage property.
+    return null;
   }
 }
 
@@ -86,7 +105,8 @@ function playtestSector(): number | null {
  */
 function makeProfile() {
   const q = new URLSearchParams(location.search);
-  const store = portal.storage() ?? (typeof localStorage !== 'undefined' ? nativeBackedStorage(localStorage) : null);
+  const store = gameStorage();
+  if (!store) setTimeout(() => toast('Storage blocked. Progress is temporary in this browser.', '#ffd34d'), 1200);
   const pt = playtestSector();
   if (pt !== null) {
     // ?playtest=8 drops straight into Sector 8 on a separate test save (your real save is untouched):
@@ -199,7 +219,7 @@ class App {
     setHaptics(s.haptics);
 
     this.game = this.demoGame(this.profile.data.unlocked);
-    this.renderer = want3d(s.graphics) ? new Renderer3D(this.canvas, this.game) : new Renderer(this.canvas, this.game);
+    this.renderer = createRenderer(this.canvas, this.game, s.graphics);
     this.hud = new Hud(() => this.pause(), () => this.toggleSpeed());
     // tapping a gun or skill in the in-run HUD pauses and opens its stats over the pause screen
     this.hud.onSkillTap = (kind, id) => {
@@ -632,6 +652,8 @@ class App {
     if (pr.ms < EARLY_PROBE_MS) return;
     pr.done = true;
     if (!earlyTooSlowFor3d(true, st.graphics, pr.frames, pr.ms)) return;
+    // Never reload into the same slow renderer when preferences cannot be saved.
+    if (!gameStorage() || new URLSearchParams(location.search).get('r') === '3d') return;
     const safe = this.mode === 'hub' ? !this.modalFor : this.mode === 'run' && this.game.waitingForMove;
     if (!safe) return; // the after-run check catches it
     st.graphics = '2d';
@@ -643,7 +665,9 @@ class App {
     } catch {
       /* the reload still happens; only the explainer toast is lost */
     }
-    setTimeout(() => location.reload(), 150);
+    const next = new URL(location.href);
+    next.searchParams.set('auto2d', '1');
+    setTimeout(() => location.replace(next.href), 150);
   }
 
   private backToHub(goNext = false) {
