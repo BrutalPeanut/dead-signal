@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 import pkg from './package.json';
 
 const portalName = process.env.VITE_PORTAL ?? '';
@@ -17,7 +18,13 @@ export default defineConfig({
       name: 'portal-html',
       transformIndexHtml(html: string) {
         // preview site: keep it out of search results and don't claim the real page's canonical URL
-        if (process.env.VITE_TEST === '1') return html.replace(/\s*<link rel="canonical"[^>]*>/, '').replace('</title>', '</title>\n    <meta name="robots" content="noindex, nofollow" />');
+        if (process.env.VITE_TEST === '1') {
+          // Run before the module so a missing or stale bundle can recover on its own.
+          const recovery = readFileSync('scripts/preview-boot.js', 'utf8');
+          return html
+            .replace('<meta charset="UTF-8" />', (meta) => meta + '<script>' + recovery + '</script>')
+            .replace(/\s*<link rel="canonical"[^>]*>/, '').replace('</title>', '</title>\n    <meta name="robots" content="noindex, nofollow" />');
+        }
         if (nativeName)
           // the app ships its own files: no web manifest, canonical link or install prompt
           return html.replace(/\s*<link rel="manifest"[^>]*>/, '').replace(/\s*<link rel="canonical"[^>]*>/, '');
@@ -32,6 +39,8 @@ export default defineConfig({
   assetsInclude: ['**/*.glb'],
   build: {
     target: 'es2020',
+    // Include the preview gallery in the entry module so it needs no second JS request.
+    rollupOptions: process.env.VITE_TEST === '1' ? { output: { inlineDynamicImports: true } } : undefined,
     outDir: outName ? `dist-${outName}` : 'dist',
     // inline small images/sounds, but ship fonts as cached files (the single-file build inlines them itself)
     assetsInlineLimit: (file: string) => (/\.(woff2?|ttf)$/.test(file) ? false : undefined),
