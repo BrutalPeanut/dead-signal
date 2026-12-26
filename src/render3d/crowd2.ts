@@ -1,10 +1,12 @@
+import { head } from './infectedDetail';
+import type { Strain } from '../sim/mutations';
 import * as THREE from 'three';
 import { Part, SIGNAL, detailed } from './kit3d';
 import { blob, fbm, limb } from './sculpt';
 
 /**
- * Option D crowd: the six infected rebuilt for the top-down camera (not traced from side-view
- * sprites). Chunky, big-headed proportions to sit beside the authored hero and bosses, two-bone
+ * Shared crowd rigs for the six infected. Built for the top-down camera with
+ * chunky, big-headed proportions to sit beside the authored hero and bosses, two-bone
  * arms and legs, smooth lit shading, and per-instance colour variants.
  *
  * Each body part hangs off a joint; every joint is an InstancedMesh, so a whole horde of one kind
@@ -37,10 +39,6 @@ export interface CrowdRig {
 const BLOOD = '#4a0810';
 const BLOOD2 = '#6e0e16';
 const BONE = '#d6ccb4';
-const GUM = '#1a0508';
-const SOCKET = '#160a0e';
-const TEETH = '#d4c9a6';
-
 const gauss = (d: number, w: number) => Math.exp(-(d * d) / (w * w));
 const dist3 = (p: THREE.Vector3, x: number, y: number, z: number) => Math.hypot(p.x - x, p.y - y, p.z - z);
 const smooth = THREE.MathUtils.smoothstep;
@@ -50,72 +48,6 @@ const ao = (y: number, lo = 0.72) => {
   return l + (1 - l) * smooth(y, -1, 0.6);
 };
 
-/**
- * Zombie head: one sculpted skull (sunken sockets, brow ridge, hollow cheeks, lumpy cranium) plus a
- * slack jaw. Sockets, gums, teeth, scalp wound, matted hair and rot are painted on.
- */
-function head(r: number, opts: { hood?: boolean; hair?: boolean } = {}) {
-  const h = new Part();
-  const sockets: V3[] = [[0.84, 0.1, 0.36], [0.84, 0.03, -0.37]];
-  blob(h, {
-    s: [r, r * 0.97, r * 0.9],
-    at: [0, 0, 0],
-    seg: [14, 10],
-    deform(v) {
-      if (v.x < 0) v.x *= 1.1; // cranium bulges back
-      if (v.x > 0.55) v.x = 0.55 + (v.x - 0.55) * 0.6; // flatter face
-      let k = 1;
-      for (const s of sockets) k -= 0.13 * gauss(Math.hypot(v.x - s[0], v.y - s[1], v.z - s[2]), 0.26);
-      k += 0.07 * gauss(Math.hypot(v.x - 0.8, v.y - 0.3, v.z * 0.6), 0.28); // brow ridge
-      k -= 0.08 * gauss(Math.hypot(v.x - 0.45, v.y + 0.25, Math.abs(v.z) - 0.75), 0.3); // hollow cheeks
-      k += 0.06 * gauss(Math.hypot(v.x - 0.93, v.y + 0.05, v.z), 0.16); // nose stub
-      if (v.y < -0.35 && v.x > 0.25) k -= 0.12 * (v.x - 0.25); // the chin is on the jaw
-      k += (fbm(v.x * 2.4, v.y * 2.4, v.z * 2.4) - 0.5) * 0.09; // lumpy, swollen skull
-      if (opts.hood && v.x < 0.45) k += 0.1 * smooth(0.45 - v.x, 0, 0.3); // hood fabric
-      v.multiplyScalar(k);
-      if (v.y < -0.3) v.z *= 0.88;
-    },
-    paint(p) {
-      for (const s of sockets) {
-        const d = dist3(p, s[0], s[1], s[2]);
-        if (d < 0.24) return { col: SOCKET, shade: 0.7 };
-        if (d < 0.32) return { col: '$skinD', shade: 0.8 };
-      }
-      if (p.x > 0.62 && p.y < -0.28) {
-        // upper teeth along the gumline, broken and gappy
-        if (p.y > -0.42 && Math.abs(p.z) < 0.42 && Math.sin(p.z * 34) > -0.45 && Math.abs(p.z - 0.14) > 0.05) return { col: TEETH };
-        return { col: GUM, shade: 0.7 };
-      }
-      if (opts.hood && p.x < 0.45 && p.y > -0.7) return { col: '$shirt', shade: ao(p.y, 0.8) };
-      const wound = dist3(p, 0.1, 0.9, 0.22);
-      if (wound < 0.17) return { col: BONE };
-      if (wound < 0.3) return { col: fbm(p.x * 9, p.y * 9, p.z * 9) > 0.45 ? BLOOD : BLOOD2 };
-      // a few matted clumps of hair on the back of the scalp (the crown stays mostly bald and readable)
-      if (opts.hair !== false && !opts.hood && p.y > 0.15 && p.x < -0.05 && fbm(p.x * 5 + 3, p.y * 5, p.z * 5) > 0.6) return { col: '#2e2822' };
-      const rot = fbm(p.x * 3.2, p.y * 3.2, p.z * 3.2);
-      return { col: rot > 0.64 ? '$skinD' : '$skin', shade: ao(p.y, 0.8) };
-    },
-  });
-  // slack, skewed jaw
-  blob(h, {
-    s: [r * 0.55, r * 0.3, r * 0.62],
-    at: [r * 0.42, -r * 0.7, r * 0.05],
-    rot: [0.12, 0, -0.5],
-    seg: [9, 6],
-    deform(v) {
-      if (v.x > 0.3) v.z *= 0.8;
-    },
-    paint(p) {
-      if (p.y > 0.45 && p.x > 0.2 && Math.sin(p.z * 30) > -0.3) return { col: TEETH };
-      if (p.y > 0.3) return { col: GUM, shade: 0.7 };
-      if (p.x > 0.55 && p.y < 0.1) return { col: BLOOD2 };
-      return { col: '$skinD', shade: ao(p.y, 0.7) };
-    },
-  });
-  // glowing pupils deep in the sockets
-  for (const s of sockets) h.ball(r * 0.1, r * 0.1, r * 0.1, SIGNAL, [r * s[0] * 0.97, r * s[1], r * s[2] * 0.88], undefined, 5);
-  return h;
-}
 /** Small glints in the sockets (the sockets themselves carry the menace, not a halo). */
 const eyes = (j: number, r: number, size = 1) => [
   { j, at: [r * 0.86, r * 0.1, r * 0.34] as V3, size: r * 0.2 * size, color: SIGNAL },
@@ -175,6 +107,10 @@ function upperArm(len: number, r: number, col = '$shirt') {
     r, len, taper: (t) => 1 - t * 0.18, radial: 8,
     paint: (q) => (q.y < -0.78 && fbm(q.x * 6, q.y * 6, q.z * 6) > 0.45 ? { col: '$skin' } : { col, shade: 0.85 + 0.15 * (q.x * 0.5 + 0.5) }),
   });
+  if (col === '$shirt') {
+    // Tattered shoulder caps keep the shoulder silhouette distinct from the upper arm.
+    p.cyl(r * 1.08, r * 1.2, r * .7, col, [0, -len * .48, 0], [0, 0, .14], 6);
+  }
   return p;
 }
 /** Forearm: bare, mottled, bony at the wrist. */
@@ -187,7 +123,11 @@ function forearm(len: number, r: number, hand = true) {
       return { col: rot > 0.62 ? '$skinD' : '$skin', shade: 0.85 + 0.15 * (q.x * 0.5 + 0.5) };
     },
   });
-  if (hand) claw(p, [0, -len - r * 0.5, 0], r * 1.1);
+  if (hand) {
+    claw(p, [0, -len - r * 0.5, 0], r * 1.1);
+    p.cyl(r * .93, r * .82, r * 1.08, '#d5c6ae', [0, -len * .78, 0], [0, 0, .12], 7);
+    p.cyl(r * .95, r * .91, r * .28, '#928276', [0, -len * .77, 0], [0, 0, -.18], 6);
+  }
   return p;
 }
 function claw(p: Part, at: V3, r: number) {
@@ -291,7 +231,7 @@ function shambler(): CrowdRig {
       R(o, 6, 0, 0, 1.35 + Math.sin(ph + 2.5) * 0.15 - hit * 0.8);
       R(o, 5, 0, 0, 0.25 + Math.sin(t * 2.3) * 0.12);
       R(o, 7, 0, 0, 0.35 + Math.sin(t * 1.9 + 1) * 0.12);
-      R(o, 3, Math.sin(t * 1.3) * 0.15, 0, 0.25 + Math.sin(ph) * 0.06 - hit * 0.4);
+      R(o, 3, Math.sin(t * 1.3) * 0.15, 0, 0.64 + Math.sin(ph) * 0.06 - hit * 0.4);
     },
   };
 }
@@ -318,7 +258,7 @@ function runner(): CrowdRig {
       R(o, 6, 0, 0, s * 1.0 + 0.2);
       R(o, 5, 0, 0, 1.5);
       R(o, 7, 0, 0, 1.5);
-      R(o, 3, 0, 0, 0.5 + Math.sin(t * 9) * 0.04 - hit * 0.4);
+      R(o, 3, 0, 0, 0.86 + Math.sin(t * 9) * 0.04 - hit * 0.4);
     },
   };
 }
@@ -346,7 +286,7 @@ function crawler(): CrowdRig {
   const joints: Joint[] = [
     { parent: -1, at: [0, 0, 0] },
     { parent: 0, at: [0, 9, 0], part: body },
-    { parent: 1, at: [12, 1, 0], part: head(5.5, { hair: false }) },
+    { parent: 1, at: [12, 1, 0], part: head(5.5) },
   ];
   // four spider limbs: up-and-out to the knee, then down to the floor
   for (const [x, side] of [[6, -1], [6, 1], [-6, -1], [-6, 1]] as const) {
@@ -367,7 +307,7 @@ function crawler(): CrowdRig {
       o.fill(0);
       const s = Math.sin(ph * 1.4), c = Math.cos(ph * 1.4);
       R(o, 1, 0, 0, hit * 0.3, Math.abs(c) * 0.8);
-      R(o, 2, 0, Math.sin(t * 3) * 0.2, 0);
+      R(o, 2, 0, Math.sin(t * 3) * 0.24, 0.18);
       // alternating diagonal pairs sweep and lift
       const legsA = [3, 9], legsB = [5, 7];
       for (const j of legsA) R(o, j, s * 0.3, s * 0.3, Math.max(0, c) * 0.2);
@@ -386,7 +326,7 @@ function brute(): CrowdRig {
     deform: (v) => v.multiplyScalar(1 + (fbm(v.x * 2.5, v.y * 2.5, v.z * 2.5) - 0.5) * 0.22),
     paint: (q) => ({ col: fbm(q.x * 3, q.y * 3, q.z * 3) > 0.55 ? '$skinD' : '$skin', shade: ao(q.y, 0.7) }),
   });
-  for (let i = 0; i < 5; i++) tor.cone(1.8, 7, '#d8ccb2', [-8 + i * 2.5, 36 - Math.abs(i - 2) * 1.5, (i - 2) * 3.5], [(i - 2) * 0.25, 0, 0.2], 6);
+  for (let i = 0; i < 5; i++) tor.cone(2.35, 8, '#d8ccb2', [-8 + i * 2.5, 36 - Math.abs(i - 2) * 1.5, (i - 2) * 3.5], [(i - 2) * 0.25, 0, 0.2], 6);
   // one arm swollen into a club of knuckles and bone
   const fist = new Part();
   limb(fist, { r: 6, len: 11, taper: (t) => 1 + t * 0.15, radial: 10, paint: (q) => ({ col: fbm(q.x * 3, q.y * 4, q.z * 3) > 0.58 ? '$skinD' : '$skin', shade: 0.85 + 0.15 * (q.x * 0.5 + 0.5) }) });
@@ -400,6 +340,10 @@ function brute(): CrowdRig {
     },
     paint: (q) => ({ col: q.x > 0.6 && Math.sin(q.z * 8) > 0.5 ? BONE : '$skinD', shade: ao(q.y, 0.75) }),
   });
+  for (let i = -1; i <= 1; i++) {
+    fist.box(6.5, 6.2, 4.2, '#b6a079', [5.6, -20.5, 4.6 * i], [i * -.22, -i * .28, .48]);
+    fist.box(5.2, 1.1, 3.6, '#e5d4ab', [6.8, -22.7, 4.6 * i], [i * -.22, -i * .28, .48]);
+  }
   for (let i = 0; i < 6; i++) fist.cone(2, 7, '#e8dcc6', [1 + Math.cos(i) * 8, -16 + Math.sin(i * 1.7) * 7, Math.sin(i) * 8], [Math.sin(i) * 1.4, 0, Math.cos(i * 1.7) * 1.2 - Math.PI / 2], 6);
   return {
     joints: biped({
@@ -420,7 +364,7 @@ function brute(): CrowdRig {
       // the big fist drags and swings
       R(o, 6, 0, 0, 0.3 + Math.sin(ph) * 0.35 - hit * 0.5);
       R(o, 7, 0, 0, 0.4 + Math.sin(t * 1.5) * 0.1);
-      R(o, 3, 0, 0, 0.2 + Math.sin(t * 2) * 0.08);
+      R(o, 3, 0, 0, 0.47 + Math.sin(t * 2) * 0.08);
     },
   };
 }
@@ -459,7 +403,7 @@ function spitter(): CrowdRig {
       R(o, 6, 0, 0, 0.2 + Math.sin(ph) * 0.3);
       R(o, 5, 0, 0, 0.6);
       R(o, 7, 0, 0, 0.6);
-      R(o, 3, 0, 0, -0.15 + Math.sin(t * 4) * 0.1);
+      R(o, 3, 0, 0, 0.35 + Math.sin(t * 4) * 0.1);
     },
   };
 }
@@ -546,8 +490,8 @@ const SKINS: [string, string][] = [
   ['#5e6b4e', '#343c2a'],
 ];
 const SHIRTS: Record<string, string[]> = {
-  shambler: ['#3f7486', '#7a3f52', '#5a6a3a', '#6b6f80', '#8a6a3a'],
-  runner: ['#c4384f', '#3a6ac4', '#4a4a52', '#2f7a5a'],
+  shambler: ['#236a71', '#316881', '#3a8176'],
+  runner: ['#c4384f', '#c52e21', '#ae2030'],
   crawler: ['#5a4a6a', '#3a3a44', '#6a5040'],
   brute: ['#5d6470', '#4a3a30', '#3a4a5a'],
   spitter: ['#3f7486', '#5a6a3a'],
@@ -569,10 +513,10 @@ const SKINS_DARK: [string, string][] = [
   ['#a3b07a', '#62703e'],
 ];
 const SHIRTS_DARK: Record<string, string[]> = {
-  shambler: ['#4f9ab0', '#a8506a', '#c08a3c', '#7d88a8', '#5aa078'],
-  runner: ['#e04a62', '#4a86e8', '#d0a040', '#40b08a'],
+  shambler: ['#39979e', '#358494', '#4f9081'],
+  runner: ['#e34446', '#e64c31', '#cc2635'],
   crawler: ['#8a6aa8', '#a07a5a', '#6a8aa8'],
-  brute: ['#8a92a0', '#9a6a4a', '#5a7aa0'],
+  brute: ['#536480', '#36597a', '#426493'],
   spitter: ['#4f9ab0', '#a0b050'],
   bloater: ['#e6c63a'],
 };
@@ -593,46 +537,61 @@ function hash(n: number, k: number) {
 
 const tmpC = new THREE.Color();
 
+/** Bake mottling once. A filtered lookup replaces three 3D noise evaluations per fragment. */
+let patina: THREE.DataTexture | undefined;
+function wearMap() {
+  if (patina) return patina;
+  const size = 128;
+  const pixels = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const n = fbm(x / 10, y / 7, 1) + 0.24 * fbm(x / 2, y / 2, 4);
+      pixels[y * size + x] = Math.min(255, Math.max(50, Math.round(194 + (n - .62) * 185 - (n < .39 ? 50 : 0))));
+    }
+  }
+  patina = new THREE.DataTexture(pixels, size, size, THREE.RedFormat);
+  patina.wrapS = patina.wrapT = THREE.MirroredRepeatWrapping;
+  patina.generateMipmaps = true;
+  patina.magFilter = THREE.LinearFilter;
+  patina.minFilter = THREE.LinearMipmapLinearFilter;
+  patina.needsUpdate = true;
+  return patina;
+}
+
 function crowdMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.02, envMapIntensity: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .84, metalness: .02, envMapIntensity: .5 });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader =
-      'attribute float slot;\nattribute float shade;\nattribute vec3 iSkin;\nattribute vec3 iSkinD;\nattribute vec3 iShirt;\nattribute vec3 iPants;\nvarying vec3 vObj;\nvarying float vSkin;\n' +
-      sh.vertexShader.replace(
-        '#include <color_vertex>',
-        `vColor = color;
-         if (slot > 0.5) vColor = slot < 1.5 ? iSkin : slot < 2.5 ? iSkinD : slot < 3.5 ? iShirt : iPants;
-         vColor *= shade;
-         #ifdef USE_INSTANCING_COLOR
-           vColor *= instanceColor.xyz;
-         #endif
-         vObj = position;
-         vSkin = (slot > 0.5 && slot < 2.5) ? 1.0 : 0.0;`,
-      );
-    // skin texture with no geometry: blotchy rot and fine pores from 3D value noise in body space
-    sh.fragmentShader =
-      `varying vec3 vObj;
-       varying float vSkin;
-       float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-       float n3(vec3 p) {
-         vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-         return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
-                    mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z);
-       }
-` +
-      sh.fragmentShader.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-         {
-           float blot = n3(vObj * 0.32);
-           float pore = n3(vObj * 1.9);
-           float skinK = mix(0.9, 1.12, blot) * mix(0.95, 1.05, pore);
-           float clothK = mix(0.95, 1.05, n3(vObj * 1.2));
-           diffuseColor.rgb *= mix(clothK, skinK, vSkin);
-         }`,
-      );
+    sh.uniforms.uWear = { value: wearMap() };
+    sh.vertexShader = `
+      attribute float slot, shade;
+      attribute vec3 iSkin, iSkinD, iShirt, iPants;
+      varying vec3 vGlow;
+      varying vec2 vWear;
+    ` + sh.vertexShader.replace('#include <color_vertex>', `
+      vColor = slot < .5 ? color : (slot < 1.5 ? iSkin : slot < 2.5 ? iSkinD : slot < 3.5 ? iShirt : iPants);
+      vColor *= shade;
+      #ifdef USE_INSTANCING_COLOR
+        vColor *= instanceColor.xyz;
+      #endif
+      vWear = (position.zy + position.x * vec2(.63, -.8)) / 21.;
+      vGlow = vec3(0.);
+      if (slot < .5 && color.r > .98 && color.b > .14 && color.g < .024) vGlow = vec3(1.55, .01, .32);
+      if (slot < .5 && color.g > .97 && color.b < .10) vGlow = vec3(.22, .68, .015);
+    `);
+    sh.fragmentShader = `
+      varying vec3 vGlow;
+      varying vec2 vWear;
+      uniform sampler2D uWear;
+    ` + sh.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      diffuseColor.rgb *= .25 + texture2D(uWear, vWear).r;
+    `).replace('#include <opaque_fragment>', `
+      float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
+      outgoingLight += vGlow + vec3(.07, .17, .26) * edge * edge * edge;
+      #include <opaque_fragment>
+    `);
   };
-  m.customProgramCacheKey = () => 'crowd3';
+  m.customProgramCacheKey = () => 'paintedCrowd';
   return m;
 }
 
@@ -683,7 +642,7 @@ export class CrowdKind {
    * Add one instance. root = placement (position, yaw, scale); seed picks the colour variant.
    * Returns the instance's joint matrices (valid until the next add) for glow placement.
    */
-  add(root: THREE.Matrix4, ph: number, t: number, hit: number, seed: number, tint: THREE.Color): THREE.Matrix4[] | null {
+  add(root: THREE.Matrix4, ph: number, t: number, hit: number, seed: number, tint: THREE.Color, strain?: Strain): THREE.Matrix4[] | null {
     if (this.count >= this.max) return null;
     const i = this.count++;
     const rig = this.rig;
@@ -708,8 +667,8 @@ export class CrowdKind {
       const table = dark ? SHIRTS_DARK : SHIRTS;
       const shirts = table[kindOf(rig)] ?? table.shambler;
       const pants = dark ? PANTS_DARK : PANTS;
-      this.setC('iSkin', i, sk[0]);
-      this.setC('iSkinD', i, sk[1]);
+      this.setC('iSkin', i, strain === 'signal' ? '#a8a9c9' : strain === 'bone' ? '#ceaa6b' : sk[0]);
+      this.setC('iSkinD', i, strain === 'signal' ? '#615875' : strain === 'bone' ? '#893b31' : sk[1]);
       this.setC('iShirt', i, shirts[Math.floor(hash(seed, 2) * shirts.length)]);
       this.setC('iPants', i, pants[Math.floor(hash(seed, 3) * pants.length)]);
     } else {
@@ -730,10 +689,20 @@ export class CrowdKind {
     for (const m of this.meshes) {
       if (!m) continue;
       m.count = this.count;
+      m.visible = this.count > 0;
+      if (!this.count) continue;
+      m.instanceMatrix.clearUpdateRanges();
+      m.instanceMatrix.addUpdateRange(0, this.count * 16);
+      m.instanceColor!.clearUpdateRanges();
+      m.instanceColor!.addUpdateRange(0, this.count * 3);
       m.instanceMatrix.needsUpdate = true;
       m.instanceColor!.needsUpdate = true;
     }
-    for (const a of Object.values(this.attrs)) a.needsUpdate = true;
+    if (this.count) for (const a of Object.values(this.attrs)) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, this.count * 3);
+      a.needsUpdate = true;
+    }
   }
 }
 
