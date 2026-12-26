@@ -1,3 +1,4 @@
+import { Mutations, mutationSpeed, checkShell } from './mutations';
 import { updateDistress, type Distress } from './distress';
 import type { ChapterDef } from './chapters';
 import {
@@ -144,6 +145,7 @@ export class Game {
   grid = new SpatialHash(48);
   private nextId = 1;
   private spawnAcc = 0;
+  private mutations = new Mutations();
   private hordeIdx = 0;
   private warnedHorde = -1;
   private eliteIdx = 0;
@@ -451,7 +453,7 @@ export class Game {
           // crawlers come in packs
           const [x, y] = this.edgePoint();
           for (let k = 0; k < 5; k++) this.spawnEnemyAt(kind, x + this.rng.range(-20, 20), y + this.rng.range(-20, 20), false);
-        } else this.spawnEnemy(kind, false);
+        } else this.mutations.promote(this, this.spawnEnemy(kind, false));
       }
     }
 
@@ -636,6 +638,11 @@ export class Game {
         dx /= d;
         dy /= d;
         let spd = e.speed * (1 - e.slow);
+        if (e.haste && e.haste > 0) {
+          spd *= 1.35;
+          e.haste = Math.max(0, e.haste - dt);
+        }
+        if (e.mutation) spd *= mutationSpeed(this, e, d, dt);
         if (e.kind === 'spitter') {
           if (d < 165) spd = d < 120 ? -spd * 0.6 : 0;
           e.shootCd -= dt;
@@ -739,9 +746,11 @@ export class Game {
     if (!e.alive) return false;
     const crit = this.rng.chance(this.base.crit);
     const rear = e.exposed && (this.px - e.x) * Math.cos(e.aimA) + (this.py - e.y) * Math.sin(e.aimA) < 0;
-    const v = (rear ? 1.75 : 1) * base * this.dmgMul * (crit ? this.base.critMul : 1) * this.rng.range(0.9, 1.1);
+    const armor = e.mutation?.strain === 'bone' && !e.mutation.broken ? 0.7 : 1;
+    const v = armor * (rear ? 1.75 : 1) * base * this.dmgMul * (crit ? this.base.critMul : 1) * this.rng.range(0.9, 1.1);
     this.dmgBy[this.src] = (this.dmgBy[this.src] ?? 0) + Math.min(v, Math.max(0, e.hp));
     e.hp -= v;
+    if (e.mutation && e.hp > 0) checkShell(this, e);
     e.flash = 0.09;
     if (kb > 0 && e.mass < 30) {
       // Critical impacts give a short, directional shove. Keep boss and heavy mass limits.

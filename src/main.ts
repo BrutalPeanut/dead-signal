@@ -17,6 +17,7 @@ import { CHAPTER_COUNT, getChapter } from './sim/chapters';
 import { romanRank } from './meta/ascension';
 import { GUN_IDS, type WeaponId } from './sim/data';
 import { dailyChallenge, defaultMods, modsFor, outbreakMods, outbreakWeek, type AppMode } from './sim/modes';
+import { mutate } from './sim/mutations';
 import { DT, Game } from './sim/game';
 import { Interp } from './render/interp';
 import { CloudSync } from './meta/sync';
@@ -549,6 +550,14 @@ class App {
     this.profile.adEcon = adsOn();
     this.speedOk = !adsOn() || this.profile.speedActive();
     this.hud.setSpeed(this.speed, !this.tutorialOn, this.speedOk);
+    // Preview-only encounter for checking the two tells without waiting for a full wave.
+    if (TEST_BUILD && playtestSector() !== null && new URLSearchParams(location.search).has('mutants')) {
+      const g = this.game;
+      mutate(g.spawnEnemyAt('shambler', -106, -108, false), 'signal');
+      mutate(g.spawnEnemyAt('brute', 108, 152, false), 'bone');
+      g.spawnEnemyAt('runner', -120, -155, false);
+      g.spawnEnemyAt('shambler', -70, -148, false);
+    }
     this.game.adRevive = adsOn();
     this.game.damageNumbers = this.profile.data.settings.damageNumbers;
     this.game.autoBonus = !!this.profile.data.settings.autoBonus;
@@ -1573,6 +1582,10 @@ class App {
 
 // Portal editions wait for the portal's SDK (saves and ads go through it) before the game starts.
 function start() {
+  if (TEST_BUILD && new URLSearchParams(location.search).has('strains')) {
+    void import('./dev/strains').then(({ strains }) => strains());
+    return;
+  }
   showTestTag(__APP_VERSION__);
   const app = new App();
 

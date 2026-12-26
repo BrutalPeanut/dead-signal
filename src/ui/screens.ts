@@ -23,6 +23,7 @@ export function deathTip(src?: string, boss?: string): [string, string] | null {
     spitter: ['a Spitter', 'Keep moving and the acid lands where you were.'],
     shot: ['Spitter acid', 'Keep moving and the acid lands where you were.'],
     bloater: ['a Bloater', 'Bloaters burst when they die. Pop them at range.'],
+    'bone-bloom': ['Bone Bloom', 'Leave the amber circle or crack the bone plates to stop the eruption.'],
     'bloater-pop': ['a Bloater burst', 'Bloaters burst when they die. Pop them at range.'],
     runner: ['Runners', 'Runners are fast but fragile. Area weapons like Arc or Napalm clear them.'],
     crawler: ['Crawlers', 'Crawlers swarm low. Blades and Plasma Field shred them.'],
