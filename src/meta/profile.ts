@@ -619,8 +619,8 @@ export class Profile {
     return this.data.pass;
   }
 
-  addSp(n: number) {
-    this.pass().sp += Math.max(0, Math.round(n));
+  addSp(n: number, now = new Date()) {
+    this.pass(now).sp += Math.max(0, Math.round(n));
   }
 
   private grantPass(r: PassReward) {

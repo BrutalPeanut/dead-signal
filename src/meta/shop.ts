@@ -227,7 +227,7 @@ export function claimCard(p: Profile, now = new Date()): { gold: number; keys: n
   p.data.shop!.cardLast = now.toDateString();
   p.data.gold += CARD.gold;
   p.data.keys += CARD.keys;
-  p.addSp(CARD.sp);
+  p.addSp(CARD.sp, now);
   p.save();
   return { gold: CARD.gold, keys: CARD.keys, sp: CARD.sp };
 }
