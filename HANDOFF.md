@@ -235,3 +235,9 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
   descriptions) is approved and public.
 - Still on `test` only: ad streak, Outbreak, 5 couriers, Supply Card and Sector Packs. The new store products
   (`supply_card`, `sector_pack_5/10/15`) are not created in either store yet.
+
+## Jan 1, 2027: training run tap-to-start (on `test`, preview only)
+- First-run data (Dec 1-27): in the iPhone app only ~1 in 5 new players who touched the screen ever moved (Android ~6 in 10); not caused by the Dec 18 merges (store apps bundle older web builds). Suspects: tapping instead of dragging, and the ATT/consent prompt showing during the waiting training run (native.ts initNativeAds).
+- PR 191: a tap on the play field starts the training run (`Input.presses`, `Game.startTraining()`), plus first-run events `ftue:tapstart` and `ftue:paused-early`. PR 192: `Profile.addSp(n, now)` so the Supply Card test isn't tied to the real date (it broke the preview build from Jan 1).
+- Preview deploys: a push to `test` alone can't deploy (the github-pages environment only allows `main`), so run Deploy to GitHub Pages by hand on `main` (workflow_dispatch) to refresh /test/. It rebuilds main unchanged plus the preview.
+- Reaches players only after Brian says to promote `test` -> `main` and with new store builds.
