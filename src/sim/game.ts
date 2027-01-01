@@ -184,6 +184,10 @@ export class Game {
   get waitingForMove() {
     return this.travel < 70;
   }
+  /** Training run: start the world now (the player touched the screen, even without dragging). */
+  startTraining() {
+    if (this.mods.tutorial && this.waitingForMove) this.travel = 70;
+  }
   /**
    * Pacing curve for later sectors: a softer opening (a level-1 build vs Act II stats used to end
    * runs at 1:30) paid back with a tougher final minute, so losses come late and feel close.

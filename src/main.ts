@@ -596,6 +596,7 @@ class App {
     this.ui.append(this.hud.el);
     this.input.enabled = true;
     this.input.moved = false;
+    this.input.presses = 0;
     audio.bossMode = false;
     audio.intensity = 0;
     audio.danger = 0;
@@ -737,6 +738,9 @@ class App {
 
   pause() {
     if (this.mode !== 'run' || this.paused || this.game.state !== 'play') return;
+    // first-run funnel: was the training run paused (app sent to the background, a system prompt)
+    // before it ever started?
+    if (this.ftue && this.game.waitingForMove) this.stats.feature('ftue:paused-early');
     this.paused = true;
     this.input.release();
     const s = this.profile.data.settings;
@@ -1533,6 +1537,12 @@ class App {
       audio.intensity = 0.15;
     } else if (!this.paused) {
       if (g.state === 'play') {
+        // Training run: a tap on the play field starts the world too. Some first-time players tap
+        // and wait instead of dragging (iPhone app players mostly never got past this screen).
+        if (g.waitingForMove && this.input.presses > 0) {
+          g.startTraining();
+          this.stats.feature('ftue:tapstart');
+        }
         // 2× speed just runs the same fixed-step sim twice as often: same rules, same results
         const sp = this.speed;
         const held = Math.min(dt, this.hitStop);

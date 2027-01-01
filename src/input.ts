@@ -22,6 +22,8 @@ export class Input {
   enabled = true;
   /** Set the first time the player moves in a run; drives the controls hint. */
   moved = false;
+  /** Touches/clicks the play field accepted since the run started (a tap counts, drag or not). */
+  presses = 0;
 
   constructor(el: HTMLElement) {
     el.addEventListener('pointerdown', this.down, { passive: false });
@@ -60,11 +62,13 @@ export class Input {
       if (Math.hypot(e.clientX - c.x, e.clientY - c.y) > this.R * 2.1) return;
       e.preventDefault();
       this.pointerId = e.pointerId;
+      this.presses++;
       this.stick = { ox: c.x, oy: c.y, x: e.clientX, y: e.clientY };
       return;
     }
     e.preventDefault();
     this.pointerId = e.pointerId;
+    this.presses++;
     this.stick = { ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
   };
 

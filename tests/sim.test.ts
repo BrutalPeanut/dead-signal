@@ -172,3 +172,29 @@ it('only auto-collects fillers when enabled, healing first below 70%', () => {
   g.step(0, 0);
   expect(g.state).toBe('levelup');
 });
+
+describe('training run start', () => {
+  it('waits for a first move, and a tap (startTraining) starts it without moving', () => {
+    const g = new Game(getChapter(0), base(), 7);
+    g.mods.tutorial = true;
+    g.travel = 0;
+    for (let i = 0; i < 120; i++) g.step(0, 0);
+    expect(g.waitingForMove).toBe(true);
+    expect(g.time).toBe(0);
+    g.startTraining();
+    expect(g.waitingForMove).toBe(false);
+    for (let i = 0; i < 60; i++) g.step(0, 0);
+    expect(g.time).toBeGreaterThan(0.9);
+  });
+
+  it('dragging still starts it the usual way, and startTraining does nothing outside training', () => {
+    const g = new Game(getChapter(0), base(), 7);
+    g.mods.tutorial = true;
+    g.travel = 0;
+    for (let i = 0; i < 120 && g.waitingForMove; i++) g.step(1, 0);
+    expect(g.waitingForMove).toBe(false);
+    const normal = new Game(getChapter(0), base(), 7);
+    normal.startTraining();
+    expect(normal.travel).toBe(Infinity);
+  });
+});
