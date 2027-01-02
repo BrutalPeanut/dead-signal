@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Profile } from '../src/meta/profile';
+import { Profile, normalizeSave } from '../src/meta/profile';
 
 class MemStorage {
   m = new Map<string, string>();
@@ -175,5 +175,32 @@ describe('crates', () => {
     expect(p.data.keys).toBe(0);
     expect(p.data.gear.length).toBe(n0 + 7);
     expect(p.openAllCrates()).toHaveLength(0);
+  });
+});
+
+describe('daily ad streak (3 of 3)', () => {
+  it('pays one crate key on the third watched ad and +3 SP per view, once a day', () => {
+    const p = new Profile(null);
+    const day = new Date('2026-12-20T12:00:00');
+    const k0 = p.data.keys;
+    const sp0 = p.pass().sp;
+    expect(p.noteAdWatched(day)).toBe(false);
+    expect(p.noteAdWatched(day)).toBe(false);
+    expect(p.adStreakToday(day)).toBe(2);
+    expect(p.noteAdWatched(day)).toBe(true);
+    expect(p.noteAdWatched(day)).toBe(false);
+    expect(p.data.keys).toBe(k0 + 1);
+    expect(p.pass().sp).toBe(sp0 + 12);
+    // next day starts over
+    expect(p.adStreakToday(new Date('2026-12-21T09:00:00'))).toBe(0);
+  });
+  it('save round trip keeps the counter and drops junk', () => {
+    const p = new Profile(null);
+    p.noteAdWatched(new Date('2026-12-20T12:00:00'));
+    const back = normalizeSave(JSON.parse(JSON.stringify(p.data)))!;
+    expect(back.adDay?.n).toBe(1);
+    const junk = JSON.parse(JSON.stringify(p.data));
+    junk.adDay = { date: 5, n: 'x' };
+    expect(normalizeSave(junk)!.adDay).toBeUndefined();
   });
 });

@@ -103,7 +103,7 @@ export function blob(part: Part, o: { s: V3; at: V3; rot?: V3; seg?: [number, nu
  * unit radial direction (x = front).
  */
 export function limb(part: Part, o: { r: number; len: number; taper?: (t: number) => number; radial?: number; at?: V3; rot?: V3; dir?: V3; paint: Paint }) {
-  const g = new THREE.CapsuleGeometry(1, 1, 2, o.radial ?? 8);
+  const g = new THREE.CapsuleGeometry(1, 1, 1, o.radial ?? 8);
   const taper = o.taper ?? (() => 1);
   // CapsuleGeometry(1, 1): body spans y ∈ [-0.5, 0.5], hemispherical caps beyond it
   const tOf = (y: number) => (y > 0.5 ? 0 : y < -0.5 ? 1 : 0.5 - y);

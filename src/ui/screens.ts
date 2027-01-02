@@ -23,6 +23,7 @@ export function deathTip(src?: string, boss?: string): [string, string] | null {
     spitter: ['a Spitter', 'Keep moving and the acid lands where you were.'],
     shot: ['Spitter acid', 'Keep moving and the acid lands where you were.'],
     bloater: ['a Bloater', 'Bloaters burst when they die. Pop them at range.'],
+    'bone-bloom': ['Bone Bloom', 'Leave the amber circle or crack the bone plates to stop the eruption.'],
     'bloater-pop': ['a Bloater burst', 'Bloaters burst when they die. Pop them at range.'],
     runner: ['Runners', 'Runners are fast but fragile. Area weapons like Arc or Napalm clear them.'],
     crawler: ['Crawlers', 'Crawlers swarm low. Blades and Plasma Field shred them.'],
@@ -68,7 +69,7 @@ export function resultsModal(
   onGunInfo?: (id: string) => void,
   retry?: () => void,
 ) {
-  const title = rw.mode === 'endless' ? (rw.newBest ? 'NEW RECORD' : resultTitle(r)) : rw.mode === 'daily' ? (r.won ? 'CHALLENGE CLEARED' : 'CHALLENGE OVER') : r.won ? 'SECTOR CLEARED' : resultTitle(r);
+  const title = rw.mode === 'endless' ? (rw.newBest ? 'NEW RECORD' : resultTitle(r)) : rw.mode === 'daily' ? (r.won ? 'CHALLENGE CLEARED' : 'CHALLENGE OVER') : rw.mode === 'outbreak' ? (r.won ? 'OUTBREAK CONTAINED' : 'OUTBREAK OVER') : r.won ? 'SECTOR CLEARED' : resultTitle(r);
   const color = r.won || (rw.mode === 'endless' && rw.newBest) ? '#43ffa4' : '#ff3b5c';
   const goldChip = h('div.reward', coin('gold'), `+${fmtNum(rw.gold)}`);
   const scrapChip = h('div.reward', coin('scrap'), `+${rw.scrap}`);
@@ -102,7 +103,7 @@ export function resultsModal(
           return h('div.rs' + (has ? '.on' : '') + (isNew ? '.new' : ''), { style: { '--tc': t.color } as any }, h('i'), h('small', `${t.name} ${Math.round(t.score / 1000)}K`), isNew ? h('b', 'NEW') : null);
         }),
       )
-    : rw.mode === 'endless'
+    : rw.mode === 'endless' || rw.mode === 'outbreak'
     ? null
     : h(
     'div.res-stars',
@@ -117,6 +118,9 @@ export function resultsModal(
   if (rw.mode === 'daily') {
     const nt = DAILY_TIERS.find((t) => (r.score ?? 0) < t.score);
     next = nt ? `${(nt.score - (r.score ?? 0)).toLocaleString()} points from ${nt.name}. Same run all day — try again!` : 'Gold tier! Come back tomorrow for a new challenge.';
+  } else if (rw.mode === 'outbreak') {
+    const o = rw.outbreak;
+    next = o ? `${o.pts ? `+${o.pts} Outbreak point${o.pts === 1 ? '' : 's'}` : 'No points: survive 2:00 to score'} · ${o.total} this week${o.steps.length ? ` · unlocked: ${o.steps.join(', ')}` : ''}` : '';
   } else if (rw.mode === 'endless') next = rw.newBest ? 'New personal best!' : `Best score ${rw.prevBest.toLocaleString()}. Push a little further!`;
   else if (r.won) next = rw.unlockedSector ? 'Next sector unlocked. Keep the streak going!' : 'Cleared again. Push your score higher!';
   else if (r.bossLeft && !r.retreated) next = `${r.bossLeft.name} · ${r.bossLeft.percent}% HP left`;
@@ -384,6 +388,7 @@ export function settingsModal(
         ? h('button.toggle', { onclick: () => void showNativePrivacyOptions() }, h('span', { style: { textAlign: 'left' } }, 'Ad privacy choices', h('small', { style: { display: 'block', fontSize: '11px', opacity: 0.65, fontWeight: 400 } }, 'Change how ads may use your data')), h('span.chev', '›'))
         : null,
       controlsPicker(s.controls ?? 'drag', onControls),
+      h('div.help', { style: { textAlign: 'center' } }, 'Ads are always optional bonuses. They never appear during a run, and skipping them costs you nothing.'),
       h('div', { style: { textAlign: 'center' } }, reset),
       h(
         'div',

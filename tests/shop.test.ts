@@ -126,3 +126,67 @@ describe('web shop', () => {
     expect(back!.shop?.recruit).toBe(true);
   });
 });
+
+import { CARD, PACKS, cardDaysLeft, cardReady, claimCard } from '../src/meta/shop';
+
+describe('supply card and sector packs', () => {
+  it('Supply Card adds 30 days per paid row, pays once a day, and stacks', () => {
+    const p = mk();
+    const t0 = new Date('2026-12-20T10:00:00');
+    applyPurchases(p, [row('c1', 'card')], t0);
+    expect(cardDaysLeft(p, t0)).toBe(30);
+    expect(cardReady(p, t0)).toBe(true);
+    const k0 = p.data.keys, g0 = p.data.gold, sp0 = p.pass(t0).sp;
+    expect(claimCard(p, t0)).toEqual({ gold: CARD.gold, keys: CARD.keys, sp: CARD.sp });
+    expect(claimCard(p, t0)).toBeNull(); // once per calendar day
+    expect(p.data.keys).toBe(k0 + CARD.keys);
+    expect(p.data.gold).toBe(g0 + CARD.gold);
+    expect(p.pass(t0).sp).toBe(sp0 + CARD.sp);
+    // next day pays again
+    const t1 = new Date('2026-12-21T09:00:00');
+    expect(claimCard(p, t1)).not.toBeNull();
+    // the same row twice adds nothing; a second paid row adds 30 more days
+    applyPurchases(p, [row('c1', 'card')], t1);
+    expect(cardDaysLeft(p, t1)).toBeLessThanOrEqual(30); // no extra days from a repeated row
+    applyPurchases(p, [row('c2', 'card')], t1);
+    expect(cardDaysLeft(p, t1)).toBeGreaterThanOrEqual(58);
+    // expired card pays nothing
+    expect(cardReady(p, new Date('2027-03-01T09:00:00'))).toBe(false);
+  });
+
+  it('Sector Packs deliver once each and only list when reached', () => {
+    const p = mk();
+    expect(offers(p, false).some((o) => o.product.id === 'pack5')).toBe(false);
+    p.data.unlocked = 12;
+    const ids = offers(p, false).map((o) => o.product.id);
+    expect(ids).toContain('pack5');
+    expect(ids).toContain('pack10');
+    expect(ids).not.toContain('pack15');
+    const g0 = p.data.gold, n0 = p.data.gear.length;
+    const got = applyPurchases(p, [row('p5', 'pack5')]);
+    expect(got.map((g) => g.product)).toEqual(['pack5']);
+    expect(p.data.gold).toBe(g0 + PACKS.pack5.gold);
+    expect(p.data.gear.length).toBe(n0 + 1);
+    expect(got[0].item!.rarity).toBe(PACKS.pack5.rarity);
+    // replay (different row, fresh) pays nothing more; restoring on a new device (not fresh) keeps it owned
+    expect(applyPurchases(p, [row('p5b', 'pack5')])).toHaveLength(0);
+    expect(offers(p, false).find((o) => o.product.id === 'pack5')!.owned).toBe(true);
+    const q = mk();
+    applyPurchases(q, [row('x', 'pack10', false)]);
+    expect(q.data.shop?.packs).toEqual(['pack10']);
+  });
+
+  it('save round trip keeps card and packs, and drops junk', () => {
+    const p = mk();
+    applyPurchases(p, [row('c1', 'card'), row('p5', 'pack5')]);
+    const back = normalizeSave(JSON.parse(JSON.stringify(p.data)))!;
+    expect(back.shop?.packs).toEqual(['pack5']);
+    expect(back.shop?.cardUntil).toBeGreaterThan(Date.now());
+    const junk = JSON.parse(JSON.stringify(p.data));
+    junk.shop.packs = ['pack5', 'hax', 7];
+    junk.shop.cardUntil = 'x';
+    const c = normalizeSave(junk)!;
+    expect(c.shop?.packs).toEqual(['pack5']);
+    expect(c.shop?.cardUntil).toBeUndefined();
+  });
+});

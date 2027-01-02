@@ -1,3 +1,5 @@
+import { PULSE, BONE, REACH, WINDUP } from '../sim/mutations';
+import { MutationGear } from './infectedDetail';
 import { isGun } from '../sim/data';
 import * as THREE from 'three';
 import type { Game } from '../sim/game';
@@ -112,6 +114,7 @@ export class Renderer3D {
   private glCanvas: HTMLCanvasElement;
   private octx: CanvasRenderingContext2D;
   private scene = new THREE.Scene();
+  private mutationGear = new MutationGear(this.scene);
   private camera = new THREE.PerspectiveCamera(FOV, 1, 10, 6000);
   private camDist = 900;
   private hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 1.6);
@@ -732,6 +735,26 @@ export class Renderer3D {
   }
 
   private drawTelegraphs() {
+    for (const e of this.game.enemies) {
+      const m = e.mutation;
+      if (!m || m.windup <= 0) continue;
+      const bone = m.strain === 'bone';
+      const x = bone ? m.x : e.x, z = bone ? m.y : e.y;
+      const color = rgbC(bone ? BONE : PULSE);
+      const r = REACH[m.strain], fill = r * (1 - m.windup / WINDUP[m.strain]);
+      this.flatAdd.disc(x, z, r, 1, color, bone ? 0.19 : 0.06);
+      this.flatAdd.band(x, z, r - 2, r, 1.5, color, 0.96);
+      this.flatAdd.band(x, z, Math.max(0, fill - 3), fill, 1.6, color, 0.75);
+      if (bone) {
+        this.ribbons.seg(e.x, 18, e.y, x, 2, z, 1.8, color, 0.7, 0.25);
+        for (let i = 0; i < 8; i++) {
+          const a = i * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a);
+          const sx = x + dx * r, sz = z + dz * r;
+          this.ribbons.tri(sx - dz * 4, 2, sz + dx * 4, 0.95, sx + dz * 4, 2, sz - dx * 4, 0.95,
+            sx - dx * 10, 3 + fill * 0.42, sz - dz * 10, 0.8, color);
+        }
+      }
+    }
     const red = rgbC('#ff2850');
     for (const tg of this.game.telegraphs) {
       const prog = tg.total > 0 ? 1 - Math.max(0, tg.t) / tg.total : 1;
@@ -997,6 +1020,7 @@ export class Renderer3D {
 
   private drawEnemies() {
     const g = this.game;
+    this.mutationGear.begin();
     for (const k of this.crowd.values()) k.begin();
     const yawRate = 0.25;
     for (const e of g.enemies) {
@@ -1015,8 +1039,17 @@ export class Renderer3D {
       // hit stagger: a quick recoil while the sim's hit-flash timer runs
       const hit = e.flash > 0 ? Math.min(1, e.flash / 0.08) : 0;
       const col = e.flash > 0 ? (e.elite ? FLASH_ELITE : FLASH) : WHITE;
-      const W = ck.add(this.m4, e.anim, this.time + e.id * 0.37, hit, e.id, col);
+      const W = ck.add(this.m4, e.anim, this.time + e.id * 0.37, hit, e.id, col, e.mutation?.strain);
       if (W) {
+        if (e.mutation && !e.mutation.broken) {
+          const m = e.mutation;
+          this.mutationGear.add(e.kind, m.strain, W);
+          const color = rgbC(m.strain === 'bone' ? BONE : PULSE);
+          this.flatAdd.band(e.x, e.y, e.r * 1.55, e.r * 1.55 + 2, 1, color, 0.95);
+          this.v3.set(0, 8, 0).applyMatrix4(W[3]);
+          this.glowAdd.add(this.v3.x, this.v3.y, this.v3.z, 29, color, m.windup ? 0.95 : 0.46);
+        }
+        if (e.haste) this.glowAdd.add(e.x, 24, e.y, 32, rgbC(PULSE), 0.72);
         for (const gl of ck.rig.glows) {
           this.v3.set(gl.at[0], gl.at[1], gl.at[2]).applyMatrix4(W[gl.j]);
           this.glowAdd.add(this.v3.x, this.v3.y, this.v3.z, gl.size * sc * 1.5, rgbC(gl.color), 0.9);
@@ -1039,6 +1072,7 @@ export class Renderer3D {
       this.m4.compose(this.v3.set(c.x, -sink, c.y), this.q, this.s3.set(c.sc, c.sc, c.sc));
       ck.add(this.m4, c.ph, c.ph, 0, c.seed, CORPSE);
     }
+    this.mutationGear.end();
     for (const k of this.crowd.values()) k.end();
   }
 

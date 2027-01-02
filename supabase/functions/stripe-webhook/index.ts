@@ -23,7 +23,7 @@ async function verify(payload: string, header: string, secret: string): Promise<
 }
 
 const STRIPE_VERSION = '2026-04-22.dahlia';
-const PRODUCTS = new Set(['recruit', 'starter', 'supply', 'pass', 'adfree']);
+const PRODUCTS = new Set(['recruit', 'starter', 'supply', 'pass', 'adfree', 'card', 'pack5', 'pack10', 'pack15']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req) => {

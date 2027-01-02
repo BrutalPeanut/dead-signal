@@ -16,7 +16,8 @@ import { botChoose, botMove } from './sim/bot';
 import { CHAPTER_COUNT, getChapter } from './sim/chapters';
 import { romanRank } from './meta/ascension';
 import { GUN_IDS, type WeaponId } from './sim/data';
-import { dailyChallenge, defaultMods, modsFor, type RunMode } from './sim/modes';
+import { dailyChallenge, defaultMods, modsFor, outbreakMods, outbreakWeek, type AppMode } from './sim/modes';
+import { mutate } from './sim/mutations';
 import { DT, Game } from './sim/game';
 import { Interp } from './render/interp';
 import { CloudSync } from './meta/sync';
@@ -26,7 +27,7 @@ import { h, haptic, setHaptics, toast, fmtNum, moveHint } from './ui/dom';
 import { Hub, useSkin } from './ui/hub';
 import { LEVELUP_TIP, LEVELUP_TIP_FIRST, Tutorial } from './ui/tutorial';
 import { adAudio, adListeners, adSkip, ads, adsOn } from './ads/ads';
-import { PRODUCTS, applyPurchases, price, priceOverride, type Granted, type ProductId } from './meta/shop';
+import { PRODUCTS, applyPurchases, cardDaysLeft, claimCard, price, priceOverride, type Granted, type ProductId } from './meta/shop';
 import { NATIVE, STORE_RELEASE, nativeBackedStorage, restoreNativeSaves, initBilling, initNativeAds, onNativeBack, playBuy, playOwned, playPrices, reminderPermission, requestNativeReview, setNativeReminders } from './native';
 import { RATE_KEY, REMIND_KEY, REMINDER_IDS, planReminders, rateGate, readRate, readRemind, remindAskGate, type RemindState } from './engage';
 import { rateUrl, shareGame } from './support';
@@ -48,20 +49,42 @@ import { androidBetaModal, installModal, rateCardModal, remindAskModal, resultsM
 
 type Mode = 'hub' | 'run';
 
-/** 3D unless the player picked the classic 2D art (or ?r=2d), or the device has no WebGL. */
-function want3d(graphics: '3d' | '2d' | undefined) {
-  const q = new URLSearchParams(location.search).get('r');
-  if (q === '2d') return false;
-  if (q !== '3d' && graphics === '2d') return false;
+// Three r170 requires WebGL 2. Create the real renderer once. A disposable probe can
+// succeed even when the browser refuses the second, high-performance context.
+function createRenderer(canvas: HTMLCanvasElement, game: Game, graphics: '2d' | '3d' | undefined) {
+  const url = new URL(location.href);
+  const q = url.searchParams.get('r');
+  if (url.searchParams.has('auto2d')) {
+    // One-shot fallback, so a later graphics change still works.
+    url.searchParams.delete('auto2d');
+    try { history.replaceState(history.state, '', url.href); } catch { /* restricted WebView */ }
+    return new Renderer(canvas, game);
+  }
+  if (q !== '2d' && (q === '3d' || graphics !== '2d') && typeof WebGL2RenderingContext !== 'undefined') {
+    try {
+      return new Renderer3D(canvas, game);
+    } catch (error) {
+      document.getElementById('game3d')?.remove();
+      canvas.classList.remove('overlay3d');
+      console.warn('3D unavailable. Starting in 2D.', error);
+    }
+  }
+  return new Renderer(canvas, game);
+}
+
+function gameStorage() {
   try {
-    const c = document.createElement('canvas');
-    return !!(c.getContext('webgl2') || c.getContext('webgl'));
+    return portal.storage() ?? (typeof localStorage !== 'undefined' ? nativeBackedStorage(localStorage) : null);
   } catch {
-    return false;
+    // A WebView can throw SecurityError even on reading the localStorage property.
+    return null;
   }
 }
 
 /** Cloud save is for the real save only (not ?fresh, ?playtest or ?profile=name test saves). */
+/** The stats server knows three modes; Outbreak runs report as 'daily' tagged outbreak:1. */
+const statMode = (m: AppMode): 'campaign' | 'daily' | 'endless' => (m === 'outbreak' ? 'daily' : m);
+
 function syncAllowed() {
   const q = new URLSearchParams(location.search);
   // portal editions save through the portal's own account sync instead
@@ -82,7 +105,8 @@ function playtestSector(): number | null {
  */
 function makeProfile() {
   const q = new URLSearchParams(location.search);
-  const store = portal.storage() ?? (typeof localStorage !== 'undefined' ? nativeBackedStorage(localStorage) : null);
+  const store = gameStorage();
+  if (!store) setTimeout(() => toast('Storage blocked. Progress is temporary in this browser.', '#ffd34d'), 1200);
   const pt = playtestSector();
   if (pt !== null) {
     // ?playtest=8 drops straight into Sector 8 on a separate test save (your real save is untouched):
@@ -195,7 +219,7 @@ class App {
     setHaptics(s.haptics);
 
     this.game = this.demoGame(this.profile.data.unlocked);
-    this.renderer = want3d(s.graphics) ? new Renderer3D(this.canvas, this.game) : new Renderer(this.canvas, this.game);
+    this.renderer = createRenderer(this.canvas, this.game, s.graphics);
     this.hud = new Hud(() => this.pause(), () => this.toggleSpeed());
     // tapping a gun or skill in the in-run HUD pauses and opens its stats over the pause screen
     this.hud.onSkillTap = (kind, id) => {
@@ -349,7 +373,7 @@ class App {
     return g;
   }
 
-  runMode: RunMode = 'campaign';
+  runMode: AppMode = 'campaign';
   tutorial = new Tutorial();
   tutorialOn = false;
   private stashAt = 0;
@@ -472,7 +496,7 @@ class App {
     for (const g of got) {
       this.stats.feature(`bought:${g.product}`);
       audio.pickup('chest');
-      toast(`${PRODUCTS[g.product].name} ${g.product === 'supply' ? 'delivered' : 'unlocked'} · thank you!`, '#43e08a');
+      toast(`${PRODUCTS[g.product].name} ${g.product === 'supply' || g.product === 'card' ? 'delivered' : 'unlocked'} · thank you!`, '#43e08a');
       if (g.item && this.mode === 'hub') this.hub.revealItem(g.item);
     }
     if (got.length) this.hub.refresh();
@@ -481,9 +505,9 @@ class App {
   private recoverRun(): boolean {
     const st = this.profile.takeStashedRun();
     if (!st) return false;
-    const rw = st.mode === 'daily' ? this.profile.applyDaily(st.r) : st.mode === 'endless' ? this.profile.applyEndless(st.sector, st.r) : this.profile.applyRun(st.sector, st.r);
-    this.stats.track('run_end', { s: st.sector, m: st.mode, d: { won: false, time: Math.round(st.r.time), level: st.r.level, kills: st.r.kills, score: st.r.score ?? 0, interrupted: true } });
-    const where = st.mode === 'campaign' ? `Sector ${st.sector + 1} · ${getChapter(st.sector).name}` : st.mode === 'daily' ? 'Daily Challenge' : 'Endless';
+    const rw = st.mode === 'outbreak' ? this.profile.applyOutbreak(st.r) : st.mode === 'daily' ? this.profile.applyDaily(st.r) : st.mode === 'endless' ? this.profile.applyEndless(st.sector, st.r) : this.profile.applyRun(st.sector, st.r);
+    this.stats.track('run_end', { s: st.sector, m: statMode(st.mode), d: { won: false, ...(st.mode === 'outbreak' ? { outbreak: 1 } : {}), time: Math.round(st.r.time), level: st.r.level, kills: st.r.kills, score: st.r.score ?? 0, interrupted: true } });
+    const where = st.mode === 'campaign' ? `Sector ${st.sector + 1} · ${getChapter(st.sector).name}` : st.mode === 'daily' ? 'Daily Challenge' : st.mode === 'outbreak' ? 'Outbreak' : 'Endless';
     setTimeout(() => {
       if (this.mode !== 'hub' || this.modalFor) return;
       this.showModal(
@@ -497,7 +521,7 @@ class App {
   /** First-ever run: show the one-line story once the player starts moving. */
   private storyPending = false;
 
-  startRun(sector: number, mode: RunMode = 'campaign') {
+  startRun(sector: number, mode: AppMode = 'campaign') {
     audio.unlock();
     this.sector = sector;
     this.runMode = mode;
@@ -517,6 +541,13 @@ class App {
       this.hud.startRun(0, 'daily', this.profile.dailyState().best);
       title = 'DAILY CHALLENGE';
       sub = ch.mods.map((m) => m.name).join(' + ');
+    } else if (mode === 'outbreak') {
+      const ob = outbreakWeek();
+      const chapter = { ...getChapter(ob.sector), name: 'Outbreak', midBoss: ob.midBoss, finalBoss: ob.finalBoss };
+      this.game = new Game(chapter, this.profile.standardKit(), ob.seed, outbreakMods(ob));
+      this.hud.startRun(0, 'campaign');
+      title = `OUTBREAK · ${ob.name.toUpperCase()}`;
+      sub = ob.mods.map((m) => m.name).join(' + ');
     } else if (mode === 'endless') {
       this.game = new Game(getChapter(sector), this.profile.baseStats(), Math.floor(Math.random() * 1e9), defaultMods('endless'));
       this.hud.startRun(this.profile.data.endless.best, 'endless');
@@ -539,12 +570,20 @@ class App {
     this.profile.adEcon = adsOn();
     this.speedOk = !adsOn() || this.profile.speedActive();
     this.hud.setSpeed(this.speed, !this.tutorialOn, this.speedOk);
+    // Preview-only encounter for checking the two tells without waiting for a full wave.
+    if (TEST_BUILD && playtestSector() !== null && new URLSearchParams(location.search).has('mutants')) {
+      const g = this.game;
+      mutate(g.spawnEnemyAt('shambler', -106, -108, false), 'signal');
+      mutate(g.spawnEnemyAt('brute', 108, 152, false), 'bone');
+      g.spawnEnemyAt('runner', -120, -155, false);
+      g.spawnEnemyAt('shambler', -70, -148, false);
+    }
     this.game.adRevive = adsOn();
     this.game.damageNumbers = this.profile.data.settings.damageNumbers;
     this.game.autoBonus = !!this.profile.data.settings.autoBonus;
     this.runFrames = this.runMs = 0;
     this.retreated = false;
-    this.stats.track('run_start', { s: sector, m: mode, d: { gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
+    this.stats.track('run_start', { s: sector, m: statMode(mode), d: { ...(mode === 'outbreak' ? { outbreak: 1 } : {}), gun: this.game.weapons[0]?.id, power: this.profile.power(), char: this.profile.data.character } });
     const runsBefore = this.profile.data.stats.runs;
     this.ftue = mode === 'campaign' && runsBefore === 0 ? new Set() : null;
     if (this.ftue) this.stats.feature('ftue:start');
@@ -557,6 +596,7 @@ class App {
     this.ui.append(this.hud.el);
     this.input.enabled = true;
     this.input.moved = false;
+    this.input.presses = 0;
     audio.bossMode = false;
     audio.intensity = 0;
     audio.danger = 0;
@@ -613,6 +653,8 @@ class App {
     if (pr.ms < EARLY_PROBE_MS) return;
     pr.done = true;
     if (!earlyTooSlowFor3d(true, st.graphics, pr.frames, pr.ms)) return;
+    // Never reload into the same slow renderer when preferences cannot be saved.
+    if (!gameStorage() || new URLSearchParams(location.search).get('r') === '3d') return;
     const safe = this.mode === 'hub' ? !this.modalFor : this.mode === 'run' && this.game.waitingForMove;
     if (!safe) return; // the after-run check catches it
     st.graphics = '2d';
@@ -624,7 +666,9 @@ class App {
     } catch {
       /* the reload still happens; only the explainer toast is lost */
     }
-    setTimeout(() => location.reload(), 150);
+    const next = new URL(location.href);
+    next.searchParams.set('auto2d', '1');
+    setTimeout(() => location.replace(next.href), 150);
   }
 
   private backToHub(goNext = false) {
@@ -694,6 +738,9 @@ class App {
 
   pause() {
     if (this.mode !== 'run' || this.paused || this.game.state !== 'play') return;
+    // first-run funnel: was the training run paused (app sent to the background, a system prompt)
+    // before it ever started?
+    if (this.ftue && this.game.waitingForMove) this.stats.feature('ftue:paused-early');
     this.paused = true;
     this.input.release();
     const s = this.profile.data.settings;
@@ -805,6 +852,10 @@ class App {
         src: utmSource(),
         days: this.profile.daysPlayed(),
       },
+    });
+    adListeners.push((_p, ok) => {
+      if (!ok) return;
+      if (this.profile.noteAdWatched()) setTimeout(() => toast('3 of 3 ads watched today · +1 crate key', '#5ef2ff'), 900);
     });
     adListeners.push((placement, ok, secs, prov) => this.stats.track('ad', { d: { placement, stage: 'result', ok, ...(secs >= 1 ? { secs: Math.min(secs, 300) } : {}), prov } }));
     window.addEventListener('error', (e) => this.stats.error(e.message, `${(e.filename || '').split('/').pop()}:${e.lineno}`));
@@ -1065,6 +1116,13 @@ class App {
   private queueWelcomeBack(tries = 0) {
     setTimeout(() => {
       if (this.mode !== 'hub') return;
+      // Supply Card: today's payout, paid quietly on launch / return
+      const card = claimCard(this.profile);
+      if (card) {
+        audio.pickup('gold');
+        toast(`Supply Card · +${card.gold} gold, +${card.keys} key, +${card.sp} Pass SP (${cardDaysLeft(this.profile)} days left)`, '#5ef2ff');
+        this.hub.refresh();
+      }
       const r = this.profile.relayPending();
       if (r.hours < 2 || r.gold < 1 || this.profile.data.stats.runs < 1) return;
       if (this.modal || this.hub.busy) return tries < 40 && this.queueWelcomeBack(tries + 1);
@@ -1098,7 +1156,7 @@ class App {
     if (secs < 2) return;
     this.stats.track('leave', {
       s: this.mode === 'run' ? this.sector : undefined,
-      m: this.mode === 'run' ? this.runMode : undefined,
+      m: this.mode === 'run' ? statMode(this.runMode) : undefined,
       d: {
         secs: Math.min(secs, 6 * 3600),
         at: this.modalFor === 'results' ? 'results' : this.mode === 'run' ? 'run' : this.modalFor || this.hub.tab,
@@ -1158,11 +1216,12 @@ class App {
       r.killedByBoss = undefined;
     }
     const mode = this.runMode;
-    const rw = mode === 'daily' ? this.profile.applyDaily(r) : mode === 'endless' ? this.profile.applyEndless(this.sector, r) : this.profile.applyRun(this.sector, r);
+    const rw = mode === 'outbreak' ? this.profile.applyOutbreak(r) : mode === 'daily' ? this.profile.applyDaily(r) : mode === 'endless' ? this.profile.applyEndless(this.sector, r) : this.profile.applyRun(this.sector, r);
     this.stats.track('run_end', {
       s: this.sector,
-      m: mode,
+      m: statMode(mode),
       d: {
+        ...(mode === 'outbreak' ? { outbreak: 1 } : {}),
         won: r.won, time: Math.round(r.time), level: r.level, kills: r.kills, killedBy: r.killedBy ?? null, gun: g.weapons[0]?.id, evos: r.evolutions ?? 0, score: r.score ?? 0, revives: g.revivesUsed,
         retreat: this.retreated,
         fps: this.runMs > 0 ? Math.round((this.runFrames * 1000) / this.runMs) : null,
@@ -1203,7 +1262,7 @@ class App {
     this.hud.el.remove();
     const coach = !r.won ? this.profile.coach() : null;
     this.showModal(
-      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
+      resultsModal(r, rw, mode === 'campaign' ? `Sector ${this.sector + 1} · ${g.chapter.name}` : mode === 'daily' ? `Daily Challenge · ${dailyChallenge().mods.map((m) => m.name).join(' + ')}` : mode === 'outbreak' ? `Outbreak · ${outbreakWeek().name}` : 'Endless', () => this.backToHub(goNext), coach?.label ?? null, () => this.backToHub(false), adsOn() ? () => ads.showRewarded('double').then((ok) => (ok && this.profile.grantRunDouble(rw), ok)) : undefined, (id) => showSkillInfo(lobbyCtx(this.profile.baseStats().atk), 'weapon', id, undefined, true),
         !r.won && !r.retreated && mode === 'campaign' ? () => {
           if (this.game !== g || this.modalFor !== 'results') return;
           this.closeModal();
@@ -1215,7 +1274,7 @@ class App {
       'results',
     );
     if (r.won) audio.victory();
-    if (mode !== 'campaign') {
+    if (mode === 'daily' || mode === 'endless') {
       const label = mode === 'daily' ? "today's board" : 'the Endless board';
       this.profile.postScore(mode, r.score ?? 0, r.time).then((rank) => {
         if (rank) toast(`#${rank} on ${label}`, '#ffd34d');
@@ -1478,6 +1537,12 @@ class App {
       audio.intensity = 0.15;
     } else if (!this.paused) {
       if (g.state === 'play') {
+        // Training run: a tap on the play field starts the world too. Some first-time players tap
+        // and wait instead of dragging (iPhone app players mostly never got past this screen).
+        if (g.waitingForMove && this.input.presses > 0) {
+          g.startTraining();
+          this.stats.feature('ftue:tapstart');
+        }
         // 2× speed just runs the same fixed-step sim twice as often: same rules, same results
         const sp = this.speed;
         const held = Math.min(dt, this.hitStop);
@@ -1551,6 +1616,10 @@ class App {
 
 // Portal editions wait for the portal's SDK (saves and ads go through it) before the game starts.
 function start() {
+  if (TEST_BUILD && new URLSearchParams(location.search).has('strains')) {
+    void import('./dev/strains').then(({ strains }) => strains());
+    return;
+  }
   showTestTag(__APP_VERSION__);
   const app = new App();
 

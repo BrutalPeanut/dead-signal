@@ -16,6 +16,8 @@ export interface Enemy {
   xp: number;
   mass: number;
   elite: boolean;
+  mutation?: import('./mutations').Mutation;
+  haste?: number;
   alive: boolean;
   flash: number; // hit flash timer
   slow: number; // 0..1 current slow amount (refreshed by field)

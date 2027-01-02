@@ -1,3 +1,4 @@
+import { PULSE, BONE, REACH, WINDUP } from '../sim/mutations';
 import { isGun } from '../sim/data';
 import type { Game } from '../sim/game';
 import type { Enemy, Pickup } from '../sim/types';
@@ -243,6 +244,33 @@ export class Renderer {
   }
 
   private drawTelegraphs(ctx: CanvasRenderingContext2D) {
+    for (const e of this.game.enemies) {
+      const m = e.mutation;
+      if (!m || m.windup <= 0) continue;
+      const bone = m.strain === 'bone', r = REACH[m.strain];
+      ctx.save();
+      ctx.translate(bone ? m.x : e.x, bone ? m.y : e.y);
+      ctx.strokeStyle = ctx.fillStyle = bone ? BONE : PULSE;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = bone ? 0.24 : 0.08;
+      ctx.fill();
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1 - m.windup / WINDUP[m.strain]), 0, Math.PI * 2);
+      ctx.stroke();
+      if (bone) for (let i = 0; i < 8; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(r, -4);
+        ctx.lineTo(r, 4);
+        ctx.lineTo(r - 10, 0);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     for (const tg of this.game.telegraphs) {
       const prog = tg.total > 0 ? 1 - Math.max(0, tg.t) / tg.total : 1;
       if (tg.kind === 'circle') {
@@ -646,6 +674,31 @@ export class Renderer {
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
     }
+    const m = e.mutation;
+    if (m && !m.broken) {
+      const bone = m.strain === 'bone';
+      ctx.save();
+      ctx.translate(e.x, e.y);
+      ctx.strokeStyle = ctx.fillStyle = bone ? BONE : PULSE;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, e.r, e.r * 1.5, e.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.translate(0, -e.r * 1.85);
+      ctx.strokeStyle = '#24182b';
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 5 - 2.5, 0);
+        ctx.lineTo(i * 5 + 2.5, 0);
+        if (!bone) ctx.lineTo(i * 5 + 2.5, -9 + i * 2);
+        ctx.lineTo(i * 5 + (bone ? i * 3 : -2.5), -9 + i * 2);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (e.haste) ctx.drawImage(this.sprites.glow(PULSE), e.x - 18, e.y - 30, 36, 36);
     if (e.elite) this.bar(ctx, e.x, e.y - e.r * 2.2 - 6, 30, e.hp / e.maxHp, '#ffc94d');
   }
 

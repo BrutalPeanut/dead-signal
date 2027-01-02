@@ -18,6 +18,10 @@ const PRODUCTS: Record<string, { name: string; desc: string; amount: number; onc
   supply: { name: 'Supply Crate', desc: '3 crate keys, 600 gold and 30 scrap. Buy as many as you like.', amount: 99, once: 'many', tax: GAME_PERMANENT },
   starter: { name: 'Starter Pack', desc: 'Epic gun mod, 10 crate keys, 3,000 gold and 100 scrap. One per player.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
   pass: { name: 'Signal Pass+', desc: 'Unlocks the premium reward track for the current season.', amount: 499, once: 'season', tax: GAME_LIMITED },
+  card: { name: 'Supply Card', desc: '30 days of 1 crate key, 500 gold and 10 Signal Pass SP each day you log in. Buy again to add 30 days.', amount: 499, once: 'many', tax: GAME_PERMANENT },
+  pack5: { name: 'Sector 5 Pack', desc: 'Rare gun mod, 4 crate keys, 2,000 gold and 60 scrap. One per player.', amount: 199, once: 'ever', tax: GAME_PERMANENT },
+  pack10: { name: 'Sector 10 Pack', desc: 'Epic gun mod, 6 crate keys, 4,000 gold and 120 scrap. One per player.', amount: 199, once: 'ever', tax: GAME_PERMANENT },
+  pack15: { name: 'Sector 15 Pack', desc: 'Legendary gun mod, 8 crate keys, 8,000 gold and 200 scrap. One per player.', amount: 199, once: 'ever', tax: GAME_PERMANENT },
   adfree: { name: 'Skip Ads', desc: 'Every ad reward in Final Transmission, instantly, without watching the ad. Forever.', amount: 299, once: 'ever', tax: GAME_PERMANENT },
 };
 // pinned so an account-level API upgrade can't change request/response shapes under us

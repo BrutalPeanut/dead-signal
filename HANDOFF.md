@@ -149,7 +149,8 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 ## Dec 5
 - iPhone 1.0.1 (build 22) submitted for App Review 11:01 AM (Waiting for Review, auto-release on approval, all users at once). Created via the version menu's "+" next to iOS App in the built-in browser (ASC is signed in there, not in Chrome).
 - Stripe signed in (built-in browser): $0, no payments, no account warnings.
-- **Brian dropped itch.io (Dec 5), like Newgrounds: don't revisit or suggest it.** Portal builds stay in the repo for CrazyGames only.
+- **Brian dropped itch.io (Dec 5), like Newgrounds: don't revisit or suggest it.**
+- **Brian dropped CrazyGames too (Dec 20): don't check, track or suggest it** (daily money check included; its row is gone from the tracker). The portal build code stays in the repo unused.
 
 ## Dec 9: Testers Community feedback report + ASO report
 - Code (PR feedback-fixes-dec9): Android Back (src/backbutton.ts, App.onBack in main.ts, Capacitor App backButton listener in native.ts): pauses a run, Back on the pause menu resumes, choice screens ignore it, lobby closes the open sheet, then returns to Deploy, then leaves the app. Terms/Privacy/Guide/About now open in an in-game sheet in the store apps (docLink/openDoc in ui/dom.ts) so the WebView never navigates away (Back used to reload the game); the site keeps new-tab links. Settings has Rate / Share / Feedback (src/support.ts, same UI on every edition; Rate = Play page in the Android app, App Store review page in the iPhone app, ./android.html for Android web players, App Store elsewhere; Share = Web Share or copies deadsignal.info/?utm_source=share; Feedback = mailto with only the version). tests/backbutton.test.ts.
@@ -214,3 +215,29 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - Checks: 203 tests, build; campaign bot ECON=free seeds 2-7, S20 cleared in avg 51 runs (main was 57). Seed 1 no-econ had one TIMEOUT at S13 Colossus (t=719) and a slow S9 (17 tries vs 4); watch S9 in stats.sectors.
 - Known nits not fixed: sentry leaves `g.src='sentry'` set (damage attribution); Damage numbers toggle applies from the next run.
 - Store apps unchanged: iPhone 1.0.1 and Android build 12 bundle their own web build. PR 164 (Skip Ads $3.99) closed as out of date (Skip Ads is $2.99 everywhere).
+
+## Dec 20: review-doc build-out on `test` (preview: https://deadsignal.info/test/)
+- Ads: daily "3 of 3 watched" bonus (+1 key on the 3rd opt-in ad, +3 Pass SP per view; profile.adDay + normalizeSave sanitiser), lobby shows progress, Settings states ads are optional/never in a run. (Keyboard hint and prize-named ad buttons already existed.)
+- Weekly Outbreak (src/sim/modes.ts `outbreakWeek`, profile.applyOutbreak, lobby tab "Outbreak", unlocks at Sector 4): Monday-start local week, 2 seeded modifiers + bosses, standard kit, sim runs it as 'daily'. 7-step track (OUTBREAK_STEPS, 18 pts total; run = 1/2/3 pts for 2:00/5:00/win). Stats report it as mode 'daily' with d.outbreak=1 (the server only accepts 3 modes). Save: `outbreak {week, pts, got, plays}` sanitised in normalizeSave. Bot check: 21/26 weeks won (daily ~90%).
+- Couriers 6-10 (Hawk@5, Boomer@8, Gadget@12, Wraith@17, Lazarus@20): data + hero skins. Bot sample (12 runs, S6): courier 6, Hawk 8, Gadget 5, Lazarus 4 wins.
+
+### Dec 20: Supply Card + Sector Packs (on `test`)
+- Web shop: Supply Card $4.99 (30 days, auto-claims 1 key + 500 gold + 10 Pass SP once per day opened; buying again adds 30 days) and Sector 5/10/15 Packs $1.99 (once each, listed when the player reaches that sector).
+- Supabase: migration `20261220_supply_card_packs.sql` applied (widens `purchases_product_check`); `shop-checkout` and `stripe-webhook` redeployed.
+- Native: `PLAY_IDS` mapped to `supply_card`, `sector_pack_5/10/15`. These store products do NOT exist yet in Play Console / App Store Connect, so native shop cards stay hidden until created (`supply_card` consumable).
+- `public/legal.html` rows added. Tests: 215 passing.
+
+## Store releases (Dec 25, 2026)
+
+- **iOS 1.0.2 (build 23)** submitted for Apple review Dec 25 (built from `release/ios-1.0.2` = main + version bump,
+  `ads_live=true`). Releases automatically once approved. New first screenshot is on the page.
+- **Android 1.0.1 (build 12)** is live in production; the new listing (first screenshot, feature graphic,
+  descriptions) is approved and public.
+- Still on `test` only: ad streak, Outbreak, 5 couriers, Supply Card and Sector Packs. The new store products
+  (`supply_card`, `sector_pack_5/10/15`) are not created in either store yet.
+
+## Jan 1, 2027: training run tap-to-start (on `test`, preview only)
+- First-run data (Dec 1-27): in the iPhone app only ~1 in 5 new players who touched the screen ever moved (Android ~6 in 10); not caused by the Dec 18 merges (store apps bundle older web builds). Suspects: tapping instead of dragging, and the ATT/consent prompt showing during the waiting training run (native.ts initNativeAds).
+- PR 191: a tap on the play field starts the training run (`Input.presses`, `Game.startTraining()`), plus first-run events `ftue:tapstart` and `ftue:paused-early`. PR 192: `Profile.addSp(n, now)` so the Supply Card test isn't tied to the real date (it broke the preview build from Jan 1).
+- Preview deploys: a push to `test` alone can't deploy (the github-pages environment only allows `main`), so run Deploy to GitHub Pages by hand on `main` (workflow_dispatch) to refresh /test/. It rebuilds main unchanged plus the preview.
+- Reaches players only after Brian says to promote `test` -> `main` and with new store builds.
