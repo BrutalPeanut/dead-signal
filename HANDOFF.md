@@ -241,3 +241,9 @@ Read this first in a new session, then CLAUDE.md. Brian's prefs: always give dir
 - PR 191: a tap on the play field starts the training run (`Input.presses`, `Game.startTraining()`), plus first-run events `ftue:tapstart` and `ftue:paused-early`. PR 192: `Profile.addSp(n, now)` so the Supply Card test isn't tied to the real date (it broke the preview build from Jan 1).
 - Preview deploys: a push to `test` alone can't deploy (the github-pages environment only allows `main`), so run Deploy to GitHub Pages by hand on `main` (workflow_dispatch) to refresh /test/. It rebuilds main unchanged plus the preview.
 - Reaches players only after Brian says to promote `test` -> `main` and with new store builds.
+
+## Jan 1, 2027: 1.0.3 to prod + both stores (Brian: "push the new ios update", chose prod + iOS + Android)
+- PR 194 (version 1.0.3 into test), PR 195 (test -> main). Website deployed (deploy run 195). main == test in content.
+- Android: android.yml run 13 -> `dead-signal-1.0.3-13-live.aab`. Production release 2 (build 13, 100%, en-US notes) sent for Google review Jan 1 ~6:45 PM ET, managed publishing off (goes live on approval).
+- iOS: ios.yml run 24 (ads_live=true) uploaded build 24 (1.0.3). App Store version 1.0.3 still has to be created and submitted in App Store Connect (ASC signed out in the built-in browser; Brian signing in).
+- Still not in either store: `supply_card`, `sector_pack_5/10/15` products (apps hide them until they exist).
